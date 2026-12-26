@@ -8,8 +8,10 @@ const UP = 56;
 const LAG = 1.05;
 /** How the lag is shared out along its width: most of it toward the free edge. */
 const SPREAD = 1.6;
-/** By so much of a turn its foot goes ahead of its head. */
-const AHEAD = 0.08;
+/** By so much of a turn its foot goes ahead of its head: the free edge falls aslant. */
+const AHEAD = 0.15;
+/** The head, further from the hand, trails more than the foot: by this share of the lag. */
+const TRAILS = 0.6;
 
 /** `ACROSS` and `UP` are fine enough for a turn held in the hand; a passing leaf needs fewer. */
 export function sheetMesh(front: Material, back: Material, [across, up]: readonly [number, number] = [ACROSS, UP]) {
@@ -67,7 +69,7 @@ export function sheetMesh(front: Material, back: Material, [across, up]: readonl
     for (let j = 0; j <= up; j++) {
       const y = (sheet.height * j) / up;
       const over = Math.PI * Math.min(1, Math.max(0, turned + AHEAD * (0.5 - j / up) * air));
-      const lag = LAG * Math.sin(over);
+      const lag = LAG * (1 + TRAILS * (j / up - 0.5)) * Math.sin(over);
       /** How far over the paper stands at `u` from the spine. */
       const stands = (u: number) => Math.max(0, over - lag * (u / reach) ** SPREAD);
       let x = 0;
