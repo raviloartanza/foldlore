@@ -322,6 +322,18 @@ test("a new book takes the old one's place, and a reload shows it", engines, asy
   await expect(emptyPage(page)).toBeVisible();
 });
 
+test("on a low window the words under the closed book stay in sight", async ({ page }) => {
+  await make(page, "Tides");
+  // A short laptop window, and a phone held sideways.
+  for (const size of [{ width: 1366, height: 650 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size);
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight))
+      .toBeLessThanOrEqual(0);
+    await expect(newBookControl(page)).toBeInViewport({ ratio: 1 });
+  }
+});
+
 test("a full browser keeps the old book, and says why", async ({ page }) => {
   const full = await fillable(page);
   await make(page, "Tides", "Low water");
