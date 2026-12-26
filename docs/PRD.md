@@ -103,7 +103,7 @@ Withdrawn with the first theme, and never used again: FR-02 to FR-07, FR-21, FR-
 | ID | Requirement | Persona | Priority |
 | --- | --- | --- | --- |
 | FR-01 | A visible link leads to the contact section of the main application, to report a problem (the workspace's STACK.md, Public use). | All | Must |
-| FR-48 | **A living sky.** The sky around the book moves by itself on every device: the chart turns, star mist flows, stars twinkle, now and then a star falls; by day the shadows of clouds cross the paper. Its depths also follow the pointer on a laptop and a finger on a phone. Behind the open book the same sky goes on, dimmer and much slower. One small button holds it still, and the choice is remembered. | All | Must |
+| FR-48 | **A living sky.** The sky around the book moves by itself on every device: the chart turns, star mist flows, stars twinkle, now and then a star falls; by day the shadows of clouds cross the paper. Its depths also follow the pointer on a laptop and a finger on a phone. Behind the open book the same sky goes on, dimmer and slower, and still seen to move. One small button holds it still, and the choice is remembered. | All | Must |
 | FR-29 | Theme mode: dark is the night sky, light is the ivory printed star chart, and system follows the device. The default is dark. The choice is remembered. The pages of a book look the same in every mode. | All | Must |
 
 ## Non-Functional Requirements
