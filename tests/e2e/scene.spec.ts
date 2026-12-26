@@ -94,7 +94,9 @@ test("starts a new book: the gold rises over the whole window, and the blank boo
 
   await page.getByRole("button", { name: "Start a new book" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Start a new book" }).click();
-  await expect(page.locator(".new-book-flight canvas")).toHaveCount(1);
+  // The confirming press is at once here, before the movement's programs are built, and in
+  // software each frame still being drawn takes most of a second.
+  await expect(page.locator(".new-book-flight canvas")).toHaveCount(1, { timeout: 60_000 });
   await expect(page.locator(".new-book-flight canvas")).toHaveCount(0, { timeout: 120_000 });
   await stands(page, "blind");
   await expect(page.locator(".closed-book canvas")).toHaveCount(1);
