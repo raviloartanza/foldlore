@@ -1,6 +1,6 @@
 // The sky behind both books (PRD FR-29, FR-41, FR-47, FR-48; DESIGN.md, Theme and Art
 // Direction): what only a real browser can say of it.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { close, cover, open, openBook, showControls, titleField, withoutGraphics, write } from "./helpers";
 
 /** A book that has had so many filled pages: made by the application, and then told so. */
@@ -86,15 +86,19 @@ test.describe("the chart as it is drawn", () => {
 
   test("is parted round each letter of the words that stand on it, so that no star turns into one", async ({ page }, info) => {
     test.skip(info.project.name === "phone", "the link is behind a button there");
-    await page.goto("/");
-    await open(page);
-    await close(page);
-    for (const words of [page.getByRole("link", { name: "Report a problem" }), titleField(page)]) {
+    // Several layers of the ground: one alone lets a bright star through.
+    const parted = async (words: Locator) => {
       await expect(words).toBeVisible();
-      // Several layers of the ground: one alone lets a bright star through.
       const layers = await words.evaluate((element) => getComputedStyle(element).textShadow.split("px,").length);
       expect(layers).toBeGreaterThan(5);
-    }
+    };
+    await page.goto("/");
+    // The line of a first visit, then what stands beside the book once it has its gold.
+    await parted(page.locator(".joining-line"));
+    await open(page);
+    await close(page);
+    await parted(page.getByRole("link", { name: "Report a problem" }));
+    await parted(titleField(page));
   });
 
   test("has a gold star for each of 60 pages, none under the book, a text, or a control (FR-41)", async ({ page }) => {
