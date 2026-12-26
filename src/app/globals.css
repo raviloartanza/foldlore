@@ -102,6 +102,7 @@
      is laid several times over, so that it is whole right round each stroke. It takes no room,
      and never reads as a panel. */
   .closed-stage > .title-field,
+  .joining-line,
   .quiet-row .quiet-link {
     --lettering:
       0 0 0.1em var(--color-surface), 0 0 0.1em var(--color-surface),
@@ -110,7 +111,8 @@
       0 0 0.4em var(--color-surface), 0 0 0.6em var(--color-surface);
   }
 
-  .closed-stage > .title-field {
+  .closed-stage > .title-field,
+  .joining-line {
     text-shadow: var(--lettering);
   }
 
