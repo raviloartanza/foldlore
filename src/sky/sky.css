@@ -14,6 +14,19 @@
     --sky-star: color-mix(in oklab, var(--color-white) 58%, var(--color-surface));
     --sky-faint: color-mix(in oklab, var(--color-silver) 40%, transparent);
     --sky-shade: var(--color-surface-dim);
+    /* Tints are laid by hand on the printed sheet; the night plate has none. */
+    --sky-rose: transparent;
+    --sky-verdigris: transparent;
+    --sky-ochre: transparent;
+    --sky-dusk: transparent;
+    /* The mist of the living sky at its thinnest and thickest, the fine stars in it, a falling
+       star, and by day the shadow of a cloud (canvas.ts). Never stronger than these. */
+    --sky-mist-deep: color-mix(in oklab, var(--color-dusk) 14%, transparent);
+    --sky-mist: color-mix(in oklab, var(--color-silver) 16%, transparent);
+    --sky-stipple: color-mix(in oklab, var(--color-silver) 44%, transparent);
+    --sky-mist-edge: color-mix(in oklab, var(--color-silver) 22%, transparent);
+    --sky-fall: var(--color-white);
+    --sky-cloud: transparent;
 
     position: absolute;
     z-index: -1;
@@ -36,6 +49,16 @@
     --sky-star: color-mix(in oklab, var(--color-black) 82%, transparent);
     --sky-faint: color-mix(in oklab, var(--color-black) 56%, transparent);
     --sky-shade: color-mix(in oklab, var(--color-surface-dim) 84%, var(--color-brass));
+    --sky-rose: color-mix(in oklab, var(--color-rose) 30%, transparent);
+    --sky-verdigris: color-mix(in oklab, var(--color-verdigris) 25%, transparent);
+    --sky-ochre: color-mix(in oklab, var(--color-ochre) 24%, transparent);
+    --sky-dusk: color-mix(in oklab, var(--color-dusk) 20%, transparent);
+    --sky-mist-deep: transparent;
+    --sky-mist: transparent;
+    --sky-stipple: transparent;
+    --sky-mist-edge: transparent;
+    --sky-fall: transparent;
+    --sky-cloud: color-mix(in oklab, var(--color-black) 6%, transparent);
   }
 
   /* The sheet's fibre (scripts/draw-chart.mts), and the faint mark the plate pressed into it. */
@@ -111,27 +134,25 @@
     stroke-width: 3.2;
   }
 
-  /* Tints are laid by hand on the printed sheet; the night plate has none. */
   .sky-chart .t {
     fill: none;
-    stroke: transparent;
     stroke-linecap: round;
   }
 
-  :root[data-theme="light"] .sky-chart .t-rose {
-    stroke: color-mix(in oklab, var(--color-rose) 30%, transparent);
+  .sky-chart .t-rose {
+    stroke: var(--sky-rose);
   }
 
-  :root[data-theme="light"] .sky-chart .t-verdigris {
-    stroke: color-mix(in oklab, var(--color-verdigris) 25%, transparent);
+  .sky-chart .t-verdigris {
+    stroke: var(--sky-verdigris);
   }
 
-  :root[data-theme="light"] .sky-chart .t-ochre {
-    stroke: color-mix(in oklab, var(--color-ochre) 24%, transparent);
+  .sky-chart .t-ochre {
+    stroke: var(--sky-ochre);
   }
 
-  :root[data-theme="light"] .sky-chart .t-dusk {
-    stroke: color-mix(in oklab, var(--color-dusk) 20%, transparent);
+  .sky-chart .t-dusk {
+    stroke: var(--sky-dusk);
   }
 
   /* A window nearer to square has less beside the book: the engravings come in, and are not
@@ -296,44 +317,45 @@
     }
   }
 
-  /* ——— Depth ——— */
+  /* ——— The living sky ——— */
 
-  /* The pointer moves them (sky.ts): each is painted once, and only moved after. */
-  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .sky-depth {
-      will-change: transform;
-    }
+  /* The canvas takes the drawing's place (sky.ts). The drawing stays laid out under it: it is
+     what the canvas reads its place from, and what stands again should the graphics be lost. */
+  .sky-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
 
-  /* A finger moves nothing: they shift once, slowly, as the book arrives. */
-  @media (hover: none) and (prefers-reduced-motion: no-preference) {
-    .sky-depth {
-      animation: sky-settle var(--duration-settle) var(--ease-settle) backwards;
-    }
-
-    .sky-depth[data-depth="4"] {
-      --depth: 4px;
-    }
-
-    .sky-depth[data-depth="10"] {
-      --depth: 10px;
-    }
-
-    .sky-depth[data-depth="22"] {
-      --depth: 22px;
-    }
-  }
-
-  @keyframes sky-settle {
-    from {
-      transform: translate3d(0, var(--depth), 0);
-    }
-  }
-
-  /* Behind the open book it is not drawn at all, once the book has come over it. */
-  .closed-stage[data-at="open"] .sky {
+  .sky[data-live] .sky-depth:not(.sky-pages) {
     visibility: hidden;
-    transition: visibility 0s var(--duration-panel-open);
+  }
+
+  /* Behind the open book (`--sky-dim`, 0 to 1, set by sky.ts): the ground becomes the table's,
+     and what is drawn on it steps back. The canvas dims its own. */
+  .sky-dim {
+    position: absolute;
+    inset: 0;
+    background: var(--color-surface-dim);
+    opacity: var(--sky-dim, 0);
+  }
+
+  :root[data-theme="light"] .sky-dim {
+    background: url("/sky/paper.svg"), var(--color-surface-dim);
+  }
+
+  .sky:not([data-live]) .sky-depth:not(.sky-pages),
+  .sky-frame {
+    opacity: calc(1 - var(--sky-dim, 0) * 2 / 3);
+  }
+
+  .sky-quiet {
+    opacity: calc(1 - var(--sky-dim, 0));
+  }
+
+  .sky-pages {
+    opacity: calc(1 - var(--sky-dim, 0) * 2 / 3);
   }
 
   /* The density falls off round the book and under what is written below it. */
@@ -349,6 +371,14 @@
       color-mix(in oklab, var(--color-surface) 40%, transparent) 62%,
       transparent
     );
+  }
+
+  /* A phone's sky is seen above and below the book only: the wash keeps closer to it. */
+  @media (max-width: 47.999rem) {
+    .sky-quiet {
+      left: calc(50% - var(--book-w) * 0.8);
+      width: calc(var(--book-w) * 1.6);
+    }
   }
 
   /* The plate's neatline at the window's edge, with its graduation between two rules. */
@@ -456,6 +486,8 @@
     .sky::before,
     .sky::after,
     .sky-depth:not(.sky-pages),
+    .sky-canvas,
+    .sky-dim,
     .sky-quiet,
     .sky-frame {
       display: none;

@@ -10,7 +10,7 @@ const at = (ms: number) => copy(score.at(ms));
 
 describe("the opening", () => {
   it("begins as the closed book, nothing of the figure in gold", () => {
-    expect(at(0)).toEqual({ wave: 0, clasp: 0, cover: 0, camera: 0, turned: 0, lift: 0, glow: 0, arrive: 0, leave: 0, exact: 0 });
+    expect(at(0)).toEqual({ wave: 0, clasp: 0, cover: 0, camera: 0, turned: 0, lift: 0, glow: 0, arrive: 0, leave: 0, exact: 0, dim: 0 });
   });
 
   it("runs the wave from the first star to the last before anything else moves", () => {
@@ -34,6 +34,14 @@ describe("the opening", () => {
     const arrived = at(score.total - times.handover);
     expect(arrived).toMatchObject({ clasp: 1, cover: 1, camera: 1, turned: 1, lift: 0, glow: 0, arrive: 1, exact: 0 });
     expect(at(score.total).exact).toBe(1);
+  });
+
+  it("dims the sky from the clasp's first stir until the camera has arrived", () => {
+    expect(at(score.clasp).dim).toBe(0);
+    expect(at(score.clasp + times.cover / 2).dim).toBeGreaterThan(0.3);
+    expect(at(score.clasp + times.cover / 2).dim).toBeLessThan(0.7);
+    expect(at(score.total - times.handover).dim).toBe(1);
+    expect(at(score.total).dim).toBe(1);
   });
 
   it("lasts about three seconds the first time", () => {
@@ -68,7 +76,7 @@ describe("the opening", () => {
     let before = at(0);
     for (let ms = 10; ms <= score.total; ms += 10) {
       const now = at(ms);
-      for (const key of ["wave", "clasp", "cover", "camera", "turned", "arrive", "leave", "exact"] as const) {
+      for (const key of ["wave", "clasp", "cover", "camera", "turned", "arrive", "leave", "exact", "dim"] as const) {
         expect(now[key], `${key} at ${ms}`).toBeGreaterThanOrEqual(before[key] - 1e-9);
       }
       before = now;

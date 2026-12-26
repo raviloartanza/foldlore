@@ -101,11 +101,9 @@
   --duration-closing: 1350ms;
   --duration-draw-step: 170ms;
   --duration-sink: 600ms;
-  /* The sky: a page star lit, and the next one after it; the one slow shift a finger gets. */
+  /* The sky: a page star lit, and the next one after it. */
   --duration-page-star: 500ms;
   --stagger-page-star: 80ms;
-  --duration-settle: 2400ms;
-  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   /* Night to day: from the middle outward on a wide screen, a cross-fade on a small one. */
   --duration-night: 900ms;
   --ease-night: cubic-bezier(0.3, 0.2, 0.4, 1);

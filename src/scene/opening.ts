@@ -29,6 +29,8 @@ export type Moment = {
   leave: number;
   /** The pages from lit to their exact colours. */
   exact: number;
+  /** The sky behind, from the closed book's to the open one's: dimmer and slower. */
+  dim: number;
 };
 
 export type Times = {
@@ -68,7 +70,7 @@ export function openingScore(times: Times, curves: Curves = { clasp: straight, c
   /** A moment within the clasp and cover, by the share of their time. */
   const within = (share: number) => clasp + share * times.cover;
 
-  const state: Moment = { wave: 0, clasp: 0, cover: 0, camera: 0, turned: 0, lift: 0, glow: 0, arrive: 0, leave: 0, exact: 0 };
+  const state: Moment = { wave: 0, clasp: 0, cover: 0, camera: 0, turned: 0, lift: 0, glow: 0, arrive: 0, leave: 0, exact: 0, dim: 0 };
   // GSAP keeps its own things on what it moves: the moment that is handed out stays plain.
   const out: Moment = { ...state };
   const keys = Object.keys(out) as (keyof Moment)[];
@@ -88,6 +90,7 @@ export function openingScore(times: Times, curves: Curves = { clasp: straight, c
   move("wave", 0, PAST, 0, times.gilding, waved);
   move("clasp", 0, 1, clasp, clasp + times.clasp, curves.clasp);
   move("leave", 0, 1, clasp, within(0.33), soft);
+  move("dim", 0, 1, clasp, arrives, soft);
   move("cover", 0, 1, opens, lands, curves.cover);
   move("glow", 0, 1, opens, peak, soft);
   move("glow", 1, 0, peak, arrives, soft);

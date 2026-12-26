@@ -14,12 +14,15 @@ import type { Book } from "@/book/types";
 import type { ClosedBookHandle } from "@/cover/closed-book";
 import type { Pictures } from "@/page/pictures";
 import type { Movement, MovementView, Scene, Told, Way } from "@/scene";
+import type { Sky } from "@/sky/sky";
 
 /** The closed book, as a movement needs it. */
 export type ClosedSide = {
   cover: RefObject<ClosedBookHandle | null>;
   /** The closed book's stage: its interface leaves and returns with the movement. */
   stage: RefObject<HTMLElement | null>;
+  /** The sky round both books: it dims and slows on the movement's clock. */
+  sky: RefObject<Sky | null>;
   /** The figure the opening is to gild, or none where the book has its gold already. */
   gilding: Constellation | null;
   /** Has the closed book in the scene hold its gold, and the drawing make way. */
@@ -118,9 +121,10 @@ export function useMovement({
       const stage = closed!.stage.current!;
       const element = root.current!;
       const told: Told = {
-        moment({ arrive, leave }) {
+        moment({ arrive, leave, dim }) {
           element.style.setProperty("--arrive", String(arrive));
           stage.style.setProperty("--leave", String(leave));
+          closed!.sky.current?.dim(dim);
         },
         done(way) {
           flushSync(() => {

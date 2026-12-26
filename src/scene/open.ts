@@ -130,7 +130,7 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
   prefilter.dispose();
 
   const fibre = fibreNormals();
-  const table = tableSheet(fibre);
+  const table = tableSheet(key);
   const binding = openBinding(colourOf, fibre, skin);
   stage.add(table.mesh, binding.group);
 

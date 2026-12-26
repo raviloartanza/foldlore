@@ -1,30 +1,32 @@
-/** The paper table the open book lies on: a sheet in the theme mode's surface, under it all. */
-import { Mesh, PlaneGeometry, type DataTexture } from "three/webgpu";
-import { uniform } from "three/tsl";
-import { card } from "./materials";
-import { sheetPicture } from "./textures";
+/**
+ * The table the open book lies on. The page's own ground and the living sky show there, so all
+ * that is drawn of it is the shade that falls on it.
+ */
+import { Mesh, PlaneGeometry, ShadowNodeMaterial, type Light } from "three/webgpu";
+import { lights } from "three/tsl";
 import { colourOf } from "./tokens";
 
 const DEPTH = -0.056;
+/** How much a shadow takes of the ground under it: more of a dark ground than of ivory. */
+const SHADE = { night: 0.4, day: 0.22 };
 
-export function tableSheet(fibre: DataTexture) {
-  // Its fibre is as fine as a page's, however wide it is.
-  const picture = () => {
-    // Its fibres only just show: a plain plate, not a speckled one.
-    const map = sheetPicture(colourOf, "surface-dim", 77, 0.4);
-    map.repeat.set(16, 16);
-    return map;
+/** `sun` is the one light whose shade it takes: the lamp in the gap is not one (light.ts). */
+export function tableSheet(sun: Light) {
+  const material = new ShadowNodeMaterial({ depthWrite: false });
+  // A shadow-only surface takes all of another light's map as shade, also beyond its reach.
+  material.lightsNode = lights([sun]);
+  const strength = () => {
+    const ground = colourOf("surface-dim");
+    return ground.r + ground.g + ground.b < 0.3 ? SHADE.night : SHADE.day;
   };
-  let map = picture();
-  const grain = fibre.clone();
-  grain.repeat.set(30, 30);
-  grain.needsUpdate = true;
-  const material = card({ map, normals: grain, relief: 0.3 });
-  // The same sheet while it comes: a material of its own, so that the one at rest stays solid.
-  const shown = uniform(0);
-  const fading = card({ map, normals: grain, relief: 0.3, opacity: shown });
-  // What lies deeper than the table is still seen through it while it is thin.
-  fading.depthWrite = false;
+  let most = 0;
+  let shown = 0;
+  const theme = () => {
+    material.color.copy(colourOf("black"));
+    most = strength();
+    material.opacity = most * shown;
+  };
+  theme();
   const geometry = new PlaneGeometry(24, 24);
   const mesh = new Mesh(geometry, material);
   mesh.position.z = DEPTH;
@@ -36,23 +38,15 @@ export function tableSheet(fibre: DataTexture) {
     mesh,
     /** How much of the table is there, 0 to 1. */
     fade(amount: number) {
-      shown.value = amount;
-      mesh.material = amount < 1 ? fading : material;
+      shown = amount;
+      material.opacity = most * amount;
       mesh.visible = amount > 0;
     },
-    /** The table takes the theme mode's surface. */
-    theme() {
-      map.dispose();
-      map = picture();
-      material.map = fading.map = map;
-      material.needsUpdate = fading.needsUpdate = true;
-    },
+    /** The shade takes the theme mode's strength. */
+    theme,
     dispose() {
       geometry.dispose();
       material.dispose();
-      fading.dispose();
-      map.dispose();
-      grain.dispose();
     },
   };
 }

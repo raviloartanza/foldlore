@@ -20,6 +20,7 @@ import { newBook } from "@/book/new";
 import { createIndexedStorage } from "@/storage/indexed-db";
 import { createLocks } from "@/store/locks";
 import { createVisitorBook } from "@/store/visitor-book";
+import { SkyHoldControl } from "@/ui/sky-hold-control";
 import { ThemeModeControl } from "@/ui/theme-mode-control";
 import { TitleField } from "@/ui/title-field";
 import { JoiningControls } from "./joining-controls";
@@ -45,6 +46,7 @@ function QuietRow() {
           Report a problem
         </a>
         <ThemeModeControl />
+        <SkyHoldControl inMenu />
       </div>
     </div>
   );
@@ -135,9 +137,16 @@ export function Stage({ nonce }: { nonce?: string }) {
     };
   }, []);
 
-  // The sky does not move while a figure is being joined, nor behind the open book.
+  // The sky does not follow a pointer while a figure is being joined, nor behind the open book.
   const held = at !== "closed" || (gold !== true && joining.joined.length > 0);
   useEffect(() => alive.current?.hold(held), [held]);
+
+  // Behind the open book it is dim and slow. A movement says how on its own clock; without
+  // one, the sky eases there by itself.
+  useEffect(() => {
+    if (at === "open") alive.current?.dim(1);
+    else if (at === "closed" || (at === "closing" && !moves)) alive.current?.dim(0);
+  }, [at, moves]);
 
   // A star for each filled page, the new ones lit as the book is closed on them (PRD FR-41).
   useEffect(() => {
@@ -198,6 +207,9 @@ export function Stage({ nonce }: { nonce?: string }) {
 
   return (
     <>
+      {/* Beside both books, and ahead of them: whoever wants the sky to stand finds it first.
+          The stars' script, further down, must find it laid out to keep clear of it. */}
+      <SkyHoldControl />
       <main
         ref={stage}
         className="closed-stage"
@@ -268,7 +280,7 @@ export function Stage({ nonce }: { nonce?: string }) {
           ref={openBook}
           session={opened.session}
           live={at === "open"}
-          closed={{ cover, stage, gilding: opened.gilding, dress }}
+          closed={{ cover, stage, sky: alive, gilding: opened.gilding, dress }}
           pictures={pictures}
           onReady={ready}
           onClose={close}

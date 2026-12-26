@@ -111,6 +111,15 @@ export function BookView({
     pictures: painted,
     held: due !== null,
   });
+  // The sky gives way while the book moves: an opening, a closing, a sheet in the air.
+  const bookMoves = playing || turns.turning !== null;
+  const sky = closed?.sky;
+  useEffect(() => {
+    if (!bookMoves) return;
+    const behind = sky?.current;
+    behind?.busy(true);
+    return () => behind?.busy(false);
+  }, [bookMoves, sky]);
   useLayoutEffect(() => {
     first.current = turns.first;
     shown.current = turns.shown;
@@ -223,7 +232,7 @@ export function BookView({
       // Still on view while the closing is made ready.
       data-held={due === "close" && !playing}
       inert={!live}
-      className="open-book fixed inset-0 touch-pinch-zoom overflow-hidden bg-surface-dim outline-none select-none"
+      className="open-book fixed inset-0 touch-pinch-zoom overflow-hidden outline-none select-none"
       {...input}
     >
       <div ref={host} data-scene-host aria-hidden="true" className="absolute inset-0" />

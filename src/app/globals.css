@@ -264,6 +264,77 @@
     }
   }
 
+  /* ——— "Hold the sky still" ——— */
+
+  .sky-hold {
+    cursor: pointer;
+  }
+
+  .sky-hold:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* In the lower right corner of the sky, over either book. */
+  .sky-hold-round {
+    position: fixed;
+    right: max(1.25rem, env(safe-area-inset-right));
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+  }
+
+  .sky-hold-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    border-radius: var(--radius-control);
+    color: var(--color-text-muted);
+    @apply text-label;
+  }
+
+  .sky-hold-play,
+  :root[data-sky-still] .sky-hold-pause {
+    display: none;
+  }
+
+  :root[data-sky-still] .sky-hold-play {
+    display: block;
+  }
+
+  @media (max-width: 47.999rem) {
+    .sky-hold-round {
+      display: none;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .sky-hold-line {
+      display: none;
+    }
+  }
+
+  /* A sky that stands of itself has nothing to hold. */
+  :root[data-sky="none"] .sky-hold {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce), (forced-colors: active) {
+    .sky-hold {
+      display: none;
+    }
+  }
+
   /* ——— The open book ——— */
 
   /* It comes by a cross-fade, and goes the same way. */
@@ -661,13 +732,25 @@
   opacity: calc(1 - var(--leave, 0));
 }
 
+/* Behind the open book only the sky goes on: what stood round the closed book is not seen,
+   also while a closing is being made ready. */
+.closed-stage[data-at="open"] > :not(.sky),
+.closed-stage:has(~ .open-book[data-held="true"]) > :not(.sky) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--duration-panel-open) linear,
+    visibility 0s linear var(--duration-panel-open);
+}
+
+/* Where the two books give way by a cross-fade, it comes back as the open one goes. */
+.closed-stage[data-at="closing"]:not([data-moving]) > :not(.sky) {
+  transition: opacity var(--duration-panel-open) linear;
+}
+
 .open-book:is([data-moving="true"], [data-held="true"]) {
   opacity: 1;
   transition: none;
-}
-
-.open-book[data-moving="true"] {
-  background-color: color-mix(in oklab, var(--color-surface-dim) calc(var(--arrive, 0) * 100%), transparent);
 }
 
 .open-book[data-moving="true"] > :not([data-scene-host]) {

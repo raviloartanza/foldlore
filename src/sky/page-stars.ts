@@ -89,7 +89,7 @@ export function paintStars(
     height: sky.clientHeight,
   };
   const keep: Box[] = [];
-  sky.parentElement?.querySelectorAll(".closed-book-cover, [data-keep-clear]").forEach((element) => {
+  sky.ownerDocument.querySelectorAll(".closed-book-cover, [data-keep-clear]").forEach((element) => {
     const box = element.getBoundingClientRect();
     if (!box.width || !box.height) return;
     keep.push([box.left - window_.left, box.top - window_.top, box.right - window_.left, box.bottom - window_.top]);

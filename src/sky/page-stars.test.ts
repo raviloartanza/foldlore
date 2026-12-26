@@ -128,6 +128,16 @@ describe("paintStars", () => {
     expect(stars(sky)[0].getAttribute("transform")).toContain(`translate(${PLACES.wide[0].toFixed(1)} ${PLACES.wide[1].toFixed(1)})`);
   });
 
+  it("keeps clear of a control that stands beside the closed book's view", () => {
+    const sky = stage();
+    const [x, y] = [720 + PLACES.wide[0] * 0.6, 450 + PLACES.wide[1] * 0.6];
+    const control = document.body.appendChild(document.createElement("button"));
+    control.dataset.keepClear = "";
+    control.getBoundingClientRect = rect(x - 22, y - 22, 44, 44);
+    paintStars(sky, 1, PLACES, 1, chooseStars);
+    expect(stars(sky)[0].getAttribute("transform")).not.toContain(`translate(${PLACES.wide[0].toFixed(1)} ${PLACES.wide[1].toFixed(1)})`);
+  });
+
   it("puts one gold star for each page, and takes them away again", () => {
     const sky = stage();
     expect(paintStars(sky, 14, PLACES, 14, chooseStars)).toBe(14);

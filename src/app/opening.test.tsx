@@ -92,7 +92,9 @@ let storage = createMemoryStorage();
 let locks = createMemoryLocks();
 vi.mock("@/storage/indexed-db", () => ({ createIndexedStorage: () => storage }));
 vi.mock("@/store/locks", () => ({ createLocks: () => locks }));
-vi.mock("@/sky/sky", () => ({ createSky: () => ({ show: vi.fn(), light: vi.fn(), hold: vi.fn(), dispose: vi.fn() }) }));
+/** What the sky was asked to do. */
+const sky = { show: vi.fn(), light: vi.fn(), hold: vi.fn(), dim: vi.fn(), busy: vi.fn(), dispose: vi.fn() };
+vi.mock("@/sky/sky", () => ({ createSky: () => sky }));
 
 let still = false;
 
@@ -114,6 +116,7 @@ beforeEach(() => {
   still = false;
   drawing = { scene: fake, graphics: "webgl2" };
   Object.values(fake).forEach((asked) => typeof asked === "function" && (asked as ReturnType<typeof vi.fn>).mockClear());
+  Object.values(sky).forEach((asked) => asked.mockClear());
 });
 afterEach(cleanup);
 
@@ -260,6 +263,67 @@ describe("the opening", () => {
     await waitFor(() => expect(live()).toBe("true"));
     expect(movement().finish).not.toHaveBeenCalled();
     expect(closedStage().hasAttribute("data-moving")).toBe(false);
+  });
+});
+
+describe("the sky behind", () => {
+  const moment = (dim: number) => act(() => movement().told.moment({ arrive: dim, leave: dim, dim } as never));
+
+  it("dims on the movement's own clock, and gives way to it", async () => {
+    await joinAndOpen();
+    expect(sky.busy).toHaveBeenLastCalledWith(true);
+    for (const share of [0.1, 0.6, 0.45]) {
+      moment(share);
+      expect(sky.dim).toHaveBeenLastCalledWith(share);
+    }
+    await done("open");
+    await waitFor(() => expect(sky.busy).toHaveBeenLastCalledWith(false));
+    expect(sky.dim).toHaveBeenLastCalledWith(1);
+  });
+
+  it("wakes on the closing's clock, also when that is hurried", async () => {
+    await reopen();
+    await done("open");
+    await waitFor(() => expect(live()).toBe("true"));
+    fireEvent.click(screen.getByRole("button", { name: "Close the book" }));
+    await waitFor(() => expect(played).toHaveLength(2));
+    // Not before the movement says so: the closed book is not yet back.
+    expect(sky.dim).toHaveBeenLastCalledWith(1);
+    fireEvent.pointerDown(document.body);
+    fireEvent.pointerUp(document.body);
+    await act(() => new Promise((over) => setTimeout(over)));
+    expect(movement().hurry).toHaveBeenCalled();
+    for (const share of [0.7, 0.2, 0]) {
+      moment(share);
+      expect(sky.dim).toHaveBeenLastCalledWith(share);
+    }
+    await done("close");
+    await waitFor(() => expect(openBook()).toBeNull());
+    expect(sky.dim).toHaveBeenLastCalledWith(0);
+    expect(sky.busy).toHaveBeenLastCalledWith(false);
+  });
+
+  it("dims and wakes without a movement too, where less motion is asked for", async () => {
+    still = true;
+    await kept();
+    render(<Stage />);
+    await waitFor(() => expect(openButton()).toBeDefined());
+    fireEvent.click(openButton());
+    await waitFor(() => expect(live()).toBe("true"));
+    expect(sky.dim).toHaveBeenLastCalledWith(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close the book" }));
+    await waitFor(() => expect(sky.dim).toHaveBeenLastCalledWith(0));
+  });
+
+  it("gives way while a sheet is in the air", async () => {
+    await reopen();
+    await done("open");
+    await waitFor(() => expect(live()).toBe("true"));
+    await waitFor(() => expect(sky.busy).toHaveBeenLastCalledWith(false));
+    sky.busy.mockClear();
+    fake.turn.mockReturnValue({ drag: vi.fn(), release: vi.fn(), play: vi.fn(), finish: vi.fn() } as never);
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(sky.busy).toHaveBeenCalledWith(true));
   });
 });
 
