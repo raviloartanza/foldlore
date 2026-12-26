@@ -97,15 +97,25 @@
     text-wrap: balance;
   }
 
+  /* A clearing in the chart for words that stand on it: an oval of the ground that dies away
+     towards the edges, so that it never reads as a panel. */
+  .closed-stage > .title-field,
+  .quiet-link {
+    --clearing: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--color-surface) 86%, transparent) 68%,
+      color-mix(in oklab, var(--color-surface) 46%, transparent) 86%,
+      transparent
+    );
+  }
+
   .closed-stage > .title-field {
     position: relative;
     grid-row: 3;
     align-self: start;
     width: min(28rem, 100vw - 2rem);
     margin-top: calc(1rem + var(--book-w) * 0.045);
-    /* Its own clearing in the chart, as the words at the upper edge have. */
-    background: color-mix(in oklab, var(--color-surface) 86%, transparent);
-    box-shadow: 0 0 0.75rem 0.375rem color-mix(in oklab, var(--color-surface) 86%, transparent);
+    background: var(--clearing);
   }
 
   /* Which of the two is there is known before the first paint (src/cover/first-paint.ts). */
@@ -243,8 +253,9 @@
     /* It stands on the chart itself, with a clearing as a chart's lettering has: no star that
        turns by can stand in a letter (DESIGN.md, Accessibility). */
     .quiet-link {
-      background: color-mix(in oklab, var(--color-surface) 86%, transparent);
-      box-shadow: 0 0 0.75rem 0.375rem color-mix(in oklab, var(--color-surface) 86%, transparent);
+      /* Wide enough at both ends for the clearing to be whole under the first and last letter. */
+      padding-inline: 2.5rem;
+      background: var(--clearing);
     }
 
     .quiet-more {
