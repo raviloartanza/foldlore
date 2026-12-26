@@ -13,8 +13,8 @@
 | Book | The one thing a visitor has: a constellation, a title, and an ordered list of pages | Project, scrapbook, document, album |
 | Cover | The front of the closed book: its stars or its constellation, and its title | Front page, landing, hero |
 | Clasp | The brass piece that holds a closed book shut | Lock, fastening |
-| Unopened | The state of a cover whose stars are not joined yet: at the first visit and after emptying | New, empty state, onboarding |
-| Emptying | Starting over: blank pages, no title, an unopened cover | Delete, reset, new book |
+| Unopened | The state of a cover whose stars are not joined yet: at the first visit and in every new book | New, empty state, onboarding |
+| New book | What takes the place of the old one when the visitor starts over: blank pages, no title, an unopened cover. There is still only one | Delete, reset, emptying |
 | Page | One side of a leaf in a book, 1080×1440 units, with its paper and its items | Canvas, slide, sheet |
 | Spread | The two facing pages seen when a book lies open | Double page |
 | Unit | The length pages are measured in: 1/1080 of a page's width | Pixel |
@@ -32,7 +32,7 @@
 | Photo | An item made from a picture on the visitor's device | Image, media |
 | Mount | How a photo is held on the page: none, white border, photo corners, taped, or torn edge | Frame, border style |
 | Drawing | An item made of the strokes drawn in one go | Doodle, sketch, path |
-| Paper | The background of a page: its kind and its tone | Background, texture |
+| Paper | The background of a page: its kind and its colour | Background, tone |
 | Filled page | A page that holds at least one item | Used page |
 | Map colours | The six tints of a hand-coloured chart: rubric, rose, ochre, verdigris, dusk, midnight | Palette, brand colours |
 | Invitation | The one line on the first page of a book without any item | Placeholder, hint, tooltip |

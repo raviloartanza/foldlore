@@ -33,7 +33,7 @@ Does not apply: there are no accounts, and nothing on the server belongs to a vi
 - A book file is not encrypted either; the panel that saves it says that whoever has the file can read the book and pass it on.
 - A book file holds only the photos and cut-outs that stand on its pages, never the rest of "My stickers".
 - A book opened from a file is held in memory only, until the visitor makes it their own.
-- Emptying or replacing the book deletes its record, its pages, and every photo that no cut-out in "My stickers" uses.
+- Starting a new book or replacing the book deletes its record, its pages, and every photo that no cut-out in "My stickers" uses.
 - Analytics see an address and a visit, never a title: the book's title is in no URL, no page title, and no log.
 
 ## Secrets Management
