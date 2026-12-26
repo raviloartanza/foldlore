@@ -84,6 +84,17 @@ test.describe("the chart as it is drawn", () => {
     await clear();
   });
 
+  test("is cleared behind the words that stand on it, so that no star turns into a letter", async ({ page }, info) => {
+    test.skip(info.project.name === "phone", "the link is behind a button there");
+    await page.goto("/");
+    await open(page);
+    await close(page);
+    for (const words of [page.getByRole("link", { name: "Report a problem" }), titleField(page)]) {
+      await expect(words).toBeVisible();
+      await expect(words).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    }
+  });
+
   test("has a gold star for each of 60 pages, none under the book, a text, or a control (FR-41)", async ({ page }) => {
     await filled(page, 60);
     await expect(page.getByText("60 filled pages.")).toBeAttached();

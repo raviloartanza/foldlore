@@ -103,6 +103,9 @@
     align-self: start;
     width: min(28rem, 100vw - 2rem);
     margin-top: calc(1rem + var(--book-w) * 0.045);
+    /* Its own clearing in the chart, as the words at the upper edge have. */
+    background: color-mix(in oklab, var(--color-surface) 86%, transparent);
+    box-shadow: 0 0 0.75rem 0.375rem color-mix(in oklab, var(--color-surface) 86%, transparent);
   }
 
   /* Which of the two is there is known before the first paint (src/cover/first-paint.ts). */
@@ -237,12 +240,11 @@
   }
 
   @media (min-width: 48rem) {
-    /* It stands on the chart itself: parted from the lines behind it as a chart's lettering is. */
+    /* It stands on the chart itself, with a clearing as a chart's lettering has: no star that
+       turns by can stand in a letter (DESIGN.md, Accessibility). */
     .quiet-link {
-      text-shadow:
-        0 0 0.2em var(--color-surface),
-        0 0 0.4em var(--color-surface),
-        0 0 0.6em var(--color-surface);
+      background: color-mix(in oklab, var(--color-surface) 86%, transparent);
+      box-shadow: 0 0 0.75rem 0.375rem color-mix(in oklab, var(--color-surface) 86%, transparent);
     }
 
     .quiet-more {
