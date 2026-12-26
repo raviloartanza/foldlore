@@ -172,6 +172,8 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
   // ——— What a view brings ———
 
   let view: MovementView | null = null;
+  /** Which of the pages were last laid flat, so that a frame lays them only where that changes. */
+  let laid = -1;
   let path: GildingPath | null = null;
   let flecks: ReturnType<typeof createFlecks> | null = null;
   const [wide, straight, now, small] = [framing(), framing(), framing(), framing()];
@@ -211,6 +213,8 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
       shape.gutter = (layout.gutter * layout.viewport.dpr) / layout.page.width;
       layInside(shape.gutter);
       print(next.chart);
+      binding.shape(shape.gutter, next.read);
+      laid = -1;
       const pictures = [next.leaves.first, next.leaves.second];
       leaves.forEach((leaf, i) => {
         leaf.front.sample.value = pictureOf(pictures[i].front);
@@ -248,7 +252,7 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
     /** Stands everything at a moment, `time` milliseconds from the first star. */
     pose(moment: Moment, time: number) {
       if (!view) return;
-      const { layout, pages, leaves: lifted, read } = view;
+      const { layout, pages, leaves: lifted } = view;
       between(wide, straight, moment.camera, now);
       widen(now, 1 + STEP_BACK * Math.sin(Math.PI * moment.cover));
       aim(camera, now);
@@ -264,7 +268,6 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
       // the cover is at its fastest, which the eye follows.
       const taken = moment.cover >= TAKEN;
       binding.group.visible = taken;
-      binding.shape(shape.gutter, read);
       binding.stage(coverDown ? 1 : 0);
       closed.show(!coverDown, !taken, !arrived);
       binding.shade(moment.arrive);
@@ -280,11 +283,11 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
       bend(leaves[1], two ? moment.lift : moment.lift * 0.7, true);
       show(leaves[0], opening && !landed && !arrived);
       show(leaves[1], opening && !arrived);
-      open.lay(
-        two
-          ? { left: landed ? pages.left : null, right: arrived ? pages.right : lifted.under }
-          : { left: null, right: arrived ? pages.right : lifted.under },
-      );
+      const lying = (landed ? 1 : 0) + (arrived ? 2 : 0);
+      if (lying !== laid) {
+        laid = lying;
+        open.lay({ left: landed ? pages.left : null, right: arrived ? pages.right : lifted.under });
+      }
       const waiting = WAITING * (1 - moment.cover);
       open.shift(waiting);
       for (const { mesh } of leaves) for (const face of mesh.faces) face.position.x = waiting;
