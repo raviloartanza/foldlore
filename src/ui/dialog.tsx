@@ -4,7 +4,7 @@
  * A question that waits for its answer before anything else (DESIGN.md, Interface Components:
  * Dialog): modal, so that the focus stays inside, and left by Escape.
  */
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 export function Dialog({
   heading,
@@ -22,7 +22,8 @@ export function Dialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
 
-  useEffect(() => {
+  // Closed while it is still in the page, which is what gives the keyboard back to where it was.
+  useLayoutEffect(() => {
     const made = dialog.current!;
     made.showModal();
     made.querySelector<HTMLElement>("[data-autofocus]")?.focus();

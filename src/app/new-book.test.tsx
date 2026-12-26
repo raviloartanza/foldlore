@@ -51,12 +51,16 @@ beforeAll(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-  // jsdom has the element and not what makes it modal.
+  // jsdom has the element and not what makes it modal. As in a browser, closing it gives the
+  // keyboard back to where it was, so long as it is still in the page.
+  const from = new WeakMap<HTMLDialogElement, Element | null>();
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    from.set(this, document.activeElement);
     this.open = true;
   };
   HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
     this.open = false;
+    if (this.isConnected) (from.get(this) as HTMLElement | null)?.focus();
   };
 });
 afterAll(() => void vi.restoreAllMocks());
@@ -104,7 +108,11 @@ async function arrive(title = "Summer in Bandung", filled = 2) {
 }
 
 /** "Start a new book" pressed under the closed book. */
-const ask = async () => act(async () => fireEvent.click(startButton()!));
+const ask = async () =>
+  act(async () => {
+    startButton()!.focus();
+    fireEvent.click(startButton()!);
+  });
 /** And "Start a new book" pressed in the dialog that answers. */
 const confirm = async () =>
   act(async () => fireEvent.click(Array.from(dialog()!.querySelectorAll("button")).find((one) => one.textContent === "Start a new book")!));
@@ -155,6 +163,7 @@ describe("Start a new book", () => {
     await ask();
     await answer();
     expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(startButton());
     expect(titleField()!.value).toBe("Summer in Bandung");
     expect([...storage.stores.books.keys()]).toEqual([book.id]);
   });
