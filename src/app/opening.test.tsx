@@ -310,7 +310,8 @@ describe("the sky behind", () => {
     await waitFor(() => expect(openButton()).toBeDefined());
     fireEvent.click(openButton());
     await waitFor(() => expect(live()).toBe("true"));
-    expect(sky.dim).toHaveBeenLastCalledWith(1);
+    // The sky is told in an effect, which can run after the book says it is live.
+    await waitFor(() => expect(sky.dim).toHaveBeenLastCalledWith(1));
     fireEvent.click(screen.getByRole("button", { name: "Close the book" }));
     await waitFor(() => expect(sky.dim).toHaveBeenLastCalledWith(0));
   });
