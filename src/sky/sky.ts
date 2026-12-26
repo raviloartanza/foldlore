@@ -68,7 +68,7 @@ const SOFT = 220;
 /** The least time from the closed book's sky to the open one's, ms: a jump is eased. */
 const DIMS = 300;
 /** Behind the open book the sky goes at this share of its speed. */
-const SLOWED = 0.25;
+const SLOWED = 0.5;
 /** Half the frames of a screen: enough while the book moves, and at rest behind it, ms. */
 const HALF = 1000 / 30;
 /** How many of its own frames the sky judges itself by. */

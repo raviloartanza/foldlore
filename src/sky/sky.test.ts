@@ -346,7 +346,7 @@ describe("behind the open book", () => {
     expect(last().dim).toBe(1);
   });
 
-  it("goes on at a quarter of the speed, half as often, and follows nothing", async () => {
+  it("goes on at half the speed, drawn half as often, and follows nothing", async () => {
     const { made: sky, last, canvas } = await kept();
     seconds(1);
     sky.dim(1);
@@ -355,7 +355,7 @@ describe("behind the open book", () => {
     const draws = canvas.draw.mock.calls.length;
     move(1000, 800);
     seconds(4);
-    expect(last().time - from).toBeCloseTo(1, 1);
+    expect(last().time - from).toBeCloseTo(2, 1);
     expect(last().x).toBe(0);
     expect(canvas.draw.mock.calls.length - draws).toBeGreaterThan(100);
     expect(canvas.draw.mock.calls.length - draws).toBeLessThan(140);

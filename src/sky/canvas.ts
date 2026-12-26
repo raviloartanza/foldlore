@@ -38,8 +38,9 @@ const MOST = { fine: 2.9e6, touch: 1.7e6 };
 const STIPPLED = { fine: 34_000, touch: 18_000 };
 const GRAIN = 256;
 
-/** How much of each is left behind the open book: lines a third, mist half. */
-const BEHIND = { lines: 1 / 3, mist: 1 / 2, stars: 0.45 };
+/** How much of each is left behind the open book: lines half, mist three quarters, and the stars,
+    by which the turning is seen first, a little more than the lines. */
+const BEHIND = { lines: 1 / 2, mist: 3 / 4, stars: 0.6 };
 const STARRY = new Set<string>(["star", "faint"]);
 
 /** A pause, so that what is built does not hold up the page. */

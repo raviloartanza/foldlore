@@ -347,7 +347,7 @@
 
   .sky:not([data-live]) .sky-depth:not(.sky-pages),
   .sky-frame {
-    opacity: calc(1 - var(--sky-dim, 0) * 2 / 3);
+    opacity: calc(1 - var(--sky-dim, 0) / 2);
   }
 
   .sky-quiet {
