@@ -91,7 +91,7 @@ test.describe("the chart as it is drawn", () => {
     await close(page);
     for (const words of [page.getByRole("link", { name: "Report a problem" }), titleField(page)]) {
       await expect(words).toBeVisible();
-      await expect(words).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(words).toHaveCSS("background-image", /radial-gradient/);
     }
   });
 
