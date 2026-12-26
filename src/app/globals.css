@@ -733,14 +733,11 @@
 }
 
 /* Behind the open book only the sky goes on: what stood round the closed book is not seen,
-   also while a closing is being made ready. */
+   also while a closing is being made ready. It stays laid out, and inert (stage.tsx). */
 .closed-stage[data-at="open"] > :not(.sky),
 .closed-stage:has(~ .open-book[data-held="true"]) > :not(.sky) {
   opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity var(--duration-panel-open) linear,
-    visibility 0s linear var(--duration-panel-open);
+  transition: opacity var(--duration-panel-open) linear;
 }
 
 /* Where the two books give way by a cross-fade, it comes back as the open one goes. */
