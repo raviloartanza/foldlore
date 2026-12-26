@@ -81,6 +81,27 @@ test("holds the figure in gold, and opens by it as before", async ({ page }) => 
   await expect(page.locator(".closed-book canvas")).toHaveCount(1);
 });
 
+test("starts a new book: the gold rises over the whole window, and the blank book stands", async ({ page }) => {
+  // It opens the book, closes it, and plays the whole movement, in software.
+  test.slow();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await stands(page, "blind");
+  await open(page);
+  await close(page);
+  await stands(page, "gold");
+
+  await page.getByRole("button", { name: "Start a new book" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Start a new book" }).click();
+  await expect(page.locator(".new-book-flight canvas")).toHaveCount(1);
+  await expect(page.locator(".new-book-flight canvas")).toHaveCount(0, { timeout: 120_000 });
+  await stands(page, "blind");
+  await expect(page.locator(".closed-book canvas")).toHaveCount(1);
+  await expect(star(page, 1)).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test("gives the picture back when the graphics are lost, and everything works", async ({ page }) => {
   await page.goto("/");
   await stands(page, "blind");
