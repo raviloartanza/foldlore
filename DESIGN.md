@@ -113,7 +113,7 @@ The Fell types were cut in the century of the great star atlases and keep the un
 | Typewriter | Special Elite, Courier Prime, Cutive Mono |
 | Plain and loud | Instrument Sans, Nunito, Bagel Fat One, Shrikhand, Chango |
 
-A new text box starts in the style Handwriting: Caveat, 44 units high on a page 1080 units wide, with a line spacing of 1.25: about 23 px on a laptop and 15 px on a phone. The lines of lined paper stand 55 units apart, so writing in the starting size keeps their pace. On lined and squared paper every text box keeps it: its lines are one pace apart, or as many whole paces as its size needs, and its letters stand 6 units above the line of the paper, close to it and never on it. Tilted text goes free.
+A new text box starts in the style Handwriting: Caveat, 44 units high on a page 1080 units wide, with a line spacing of 1.25: about 23 px on a laptop and 15 px on a phone. The lines of lined paper stand 55 units apart, so writing in the starting size keeps their pace. On lined and squared paper every text box keeps it: its lines are one pace apart, or as many whole paces as its size needs, and its letters stand 6 units above the line of the paper, close to it and never on it. The paper decides this whenever the page is drawn, and the text keeps its own line spacing for the day it lies on another paper. Where the wider pace would push a text box past the bottom of the page it moves up; one that is too long for that keeps its own spacing. Tilted text goes free.
 
 ### Ready Styles
 
@@ -174,7 +174,7 @@ Interface parts are flat, still, and exact, so that they read as tools and not a
 | Sticker sheet | Groups, "My stickers", tape rolls, search result | Empty search: one line and a way to clear it; a peeled sticker leaves its outline behind; an empty "My stickers" shows how to cut one out |
 | Swatch row | Ink, paper, marker, finish | Selected: a ring and a tick |
 | Slider | Size, width, letter spacing, line spacing | Shows its value while dragged; a double click sets it back |
-| Page overview | Thumbnails | Current page marked; dragged page lifts; an empty page shows its paper |
+| Page overview | Thumbnails, each with its number; add, move, and remove | Current page marked; dragged page lifts, and two buttons move it without a drag; an empty page shows its paper; a removed page leaves a notice with "Undo" |
 | Title field | Below the closed book, above the open one | Empty it reads "Give it a title" in muted text; what is typed is stamped on the cover. Up to 60 characters; on the cover a long title takes up to three lines and then a smaller size |
 | Invitation | First page of a book without any item | One line of printed text in the middle of the page; it goes as soon as a first item is there, or while a tool is in use |
 | Share panel | Picture, PDF, video, book file | One line on what each is good for; a preview that is the real result; progress with "Cancel"; then "Share" and "Download" |
@@ -324,6 +324,7 @@ Short, calm, and concrete. A little wonder is welcome in the sky and never appea
 | A book that cannot be read | "Your book can't be read. Nothing was deleted." with the buttons "Open a book file", "Start a new one" | "Data corrupted" |
 | Starting a new book | "Start a new book? 'Summer in Bandung' and its 24 filled pages are gone for good." with the buttons "Save a file first", "Start a new book", "Keep this one". One page reads "its 1 filled page"; none, "'Summer in Bandung' is gone for good."; without a title, "This book and its 24 filled pages are gone for good." or "This book is gone for good." Afterwards a screen reader hears "A new book. Join the stars to open it." | "Are you sure?" |
 | The sky's movement | "Hold the sky still", then "Let the sky move" | "Disable animations" |
+| A page removed | "Page 5 is removed." with the button "Undo" | "Are you sure you want to delete this page?" |
 | Text at the end of a page | "Continue on the next page" | "Text limit reached" |
 | Book open in another tab | "Your book is open in another tab. Fill it there." | "Error: resource locked" |
 | Video not possible | "This browser can't make videos. A picture or a PDF works." | "Unsupported codec" |
