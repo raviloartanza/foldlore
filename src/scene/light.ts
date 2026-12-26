@@ -82,7 +82,7 @@ export function glowSheets(laptop: boolean) {
   const rim = float(1).sub(smoothstep(0.98, SPILL, along));
   const within = float(1).sub(smoothstep(0.36, 0.5, at.y.sub(0.5).abs())).mul(rim);
   pages.material.colorNode = pages.colour;
-  pages.material.opacityNode = out.mul(out).mul(0.68).add(wash).mul(within).mul(amount).mul(mix(float(0.74), float(0.62), day));
+  pages.material.opacityNode = out.mul(out).mul(0.68).add(wash).mul(within).mul(amount).mul(mix(float(0.74), float(0.96), day));
   pages.mesh.position.set(SPILL / 2, 0, 0.0022);
 
   // Round the book, on the sky: a warm breath of light. Ivory cannot be made much lighter, so by
@@ -102,8 +102,9 @@ export function glowSheets(laptop: boolean) {
   const theme = () => {
     const dark = night();
     day.value = dark ? 0 : 1;
-    // Warm enough to be seen on ivory, which a pale gold is not; by day warmer still.
-    pages.colour.value.copy(dark ? colourOf("gold").lerp(colourOf("ochre"), 0.35) : colourOf("gold").lerp(colourOf("ochre"), 0.75));
+    // Warm enough to be seen on ivory, which a pale gold is not. By day it is warmer and
+    // stronger still: a tablet and a phone have no surround of their own to set it off.
+    pages.colour.value.copy(dark ? colourOf("gold").lerp(colourOf("ochre"), 0.35) : colourOf("gold").lerp(colourOf("ochre"), 0.5));
     // Candle light on the night sky: the warmer of the two golds, or it turns olive on blue. On
     // the day's ivory it has to be paler than the paper to read as light and not as a stain.
     sky?.colour.value.copy(dark ? colourOf("ochre") : colourOf("gold").lerp(colourOf("white"), 0.55));
