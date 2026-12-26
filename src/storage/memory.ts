@@ -1,4 +1,5 @@
 /** The in-memory twin of the database, for tests: it can be told to be full, or to refuse. */
+import { recordOf } from "@/book/record";
 import type { Page } from "@/book/types";
 import { done, failed, loaded, NAMED, namedBook, type Failure, type Storage } from "./storage";
 
@@ -43,6 +44,17 @@ export function createMemoryStorage() {
         return [`book ${record.id}`, ...its.map(put)];
       }),
     savePage: async (page) => writing(() => [put(page)]),
+    replaceBook: async (book) =>
+      writing(() => {
+        const old = namedBook(settings.get(NAMED));
+        if (old.ok && old.value !== null) {
+          books.delete(old.value);
+          for (const [id, page] of pages) if ((page as Page).bookId === old.value) pages.delete(id);
+        }
+        books.set(book.id, structuredClone(recordOf(book)));
+        settings.set(NAMED, { name: NAMED, value: book.id });
+        return [`book ${book.id}`, ...book.pages.map(put)];
+      }),
     keep: () => void (kept += 1),
   } satisfies Storage & Record<string, unknown>;
 }

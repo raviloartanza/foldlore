@@ -75,6 +75,35 @@ describe("storage", () => {
     expect(value(await storage.loadBook())).toEqual(made);
   });
 
+  it("puts a new book in the place of the visitor's, and keeps nothing of the old one", async () => {
+    const [one, two] = [book("a"), book("c", "Second")];
+    const storage = await filled(one);
+    expect(await storage.replaceBook(two)).toEqual({ ok: true, value: undefined });
+    expect(value(await storage.loadBook())).toEqual(two);
+    expect([...storage.stores.books.keys()]).toEqual([two.id]);
+    expect([...storage.stores.pages.keys()].sort()).toEqual(two.pages.map((page) => page.id).sort());
+  });
+
+  it("leaves another book's record where it is, as one that could not be read is left", async () => {
+    const [damaged, one, two] = [book("a"), book("c"), book("d")];
+    const storage = await filled(damaged);
+    await storage.saveBook(recordOf(one), one.pages);
+    await storage.replaceBook(two);
+    expect([...storage.stores.books.keys()].sort()).toEqual([damaged.id, two.id]);
+    expect(storage.stores.pages.size).toBe(24);
+  });
+
+  it.each(["full", "refused"] as const)("leaves the old book as it was where the browser is %s", async (how) => {
+    const made = book("a");
+    const storage = await filled(made);
+    storage.fail(how);
+    expect(await storage.replaceBook(book("c"))).toEqual({ ok: false, failure: how });
+    storage.fail(null);
+    expect(value(await storage.loadBook())).toEqual(made);
+    expect(storage.stores.books.size).toBe(1);
+    expect(storage.stores.pages.size).toBe(12);
+  });
+
   it("answers nothing when the browser refuses it", async () => {
     const storage = createMemoryStorage();
     storage.fail("refused");

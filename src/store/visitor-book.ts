@@ -9,7 +9,7 @@ import { newBook } from "@/book/new";
 import { recordOf } from "@/book/record";
 import { cleanTitle } from "@/book/title";
 import type { Book } from "@/book/types";
-import { failed, type Failure, type Storage } from "@/storage/storage";
+import { done, failed, type Failure, type Storage } from "@/storage/storage";
 import { createBookStore, type BookStore } from "./book-store";
 import type { Locks, Release } from "./locks";
 import { createSaver, type Saver } from "./saver";
@@ -64,6 +64,8 @@ export function createVisitorBook({
   let taking: Promise<Session | Refusal> | null = null;
   /** How often the book has been asked for. */
   let asks = 0;
+  /** Another book is taking its place: the one held is neither given up nor asked for. */
+  let replacing = false;
   const listeners = new Set<() => void>();
   const tell = () => listeners.forEach((listener) => listener());
 
@@ -111,7 +113,7 @@ export function createVisitorBook({
 
   /** A closed book is given up once nothing of it is left to write. */
   const letGo = () => {
-    if (!mine?.closed || mine.saver.pending()) return;
+    if (replacing || !mine?.closed || mine.saver.pending()) return;
     known = mine.session.store.book();
     const { release } = mine;
     mine = null;
@@ -287,6 +289,55 @@ export function createVisitorBook({
       release();
       if (result.ok) readable(result.value);
       else fail(result.failure);
+    },
+
+    /**
+     * A new book, or `next`, in the place of the visitor's (PRD FR-09): all of it or nothing.
+     * True once it is there; false where it is not, the old one as it was, and why is said.
+     */
+    async replace(next: Book = fresh()): Promise<boolean> {
+      await taking;
+      if (replacing) return false;
+      replacing = true;
+      try {
+        const held = mine;
+        const release = held?.release ?? (await locks.take(LOCK));
+        if (!release) {
+          raise("elsewhere");
+          return false;
+        }
+        dismiss("elsewhere");
+        // Nothing of the old book is to be written after the new one: what has gathered stays
+        // here, and what is under way lands first.
+        held?.saver.stop();
+        await held?.saver.flush();
+        // A browser that never let itself be read: the new book lasts as long as the tab, as
+        // the old one would have, and nothing is written over a book that may be there unseen.
+        const result = answered ? await storage.replaceBook(next) : done;
+        if (!result.ok) {
+          held?.saver.resume();
+          if (!held) release();
+          failing.add(result.failure);
+          // Said each time it is asked for, dismissed or not.
+          raise(result.failure);
+          return false;
+        }
+        mine = null;
+        release();
+        known = next;
+        damaged = false;
+        if (answered) {
+          failing.clear();
+          dismiss("full");
+          dismiss("refused");
+          dismiss("damaged");
+        }
+        tell();
+        return true;
+      } finally {
+        replacing = false;
+        letGo();
+      }
     },
 
     /** Writes at once what is not yet written: the page is being hidden. */

@@ -4,6 +4,7 @@
  * write that failed on one. A write is asked for without a pause where the database is open,
  * so that what is written as the page is hidden goes out with it.
  */
+import { recordOf } from "@/book/record";
 import type { Page } from "@/book/types";
 import { done, failed, loaded, NAMED, namedBook, type Failure, type Result, type Storage } from "./storage";
 
@@ -96,8 +97,11 @@ export function createIndexedStorage(): Storage {
     }
   }
 
-  /** All is asked at once, with no request that waits on the answer to another. */
-  const write = async (names: Name[], work: (stores: Stores) => void) => {
+  /**
+   * Writes in one transaction. What is asked is asked at once, with `commit`, unless some of
+   * it waits on an answer: then the transaction commits by itself once all of it is done.
+   */
+  const write = async (names: Name[], work: (stores: Stores) => void, commit = true) => {
     const result = await run(
       names,
       "readwrite",
@@ -105,7 +109,7 @@ export function createIndexedStorage(): Storage {
         work(stores);
         return () => {};
       },
-      { commit: true },
+      { commit },
     );
     return result.ok ? done : result;
   };
@@ -139,6 +143,26 @@ export function createIndexedStorage(): Storage {
       }),
 
     savePage: (page) => write(["pages"], (stores) => void stores("pages").put(page)),
+
+    replaceBook: (book) =>
+      write(
+        ["books", "pages", "settings"],
+        (stores) => {
+          // Asked before the new name is written, so that it answers with the old one.
+          const setting = stores("settings").get(NAMED);
+          setting.onsuccess = () => {
+            const old = namedBook(setting.result);
+            if (!old.ok || old.value === null) return;
+            stores("books").delete(old.value);
+            const theirs = stores("pages").index("bookId").getAllKeys(old.value);
+            theirs.onsuccess = () => theirs.result.forEach((key) => stores("pages").delete(key));
+          };
+          for (const page of book.pages) stores("pages").put(page);
+          stores("books").put(recordOf(book));
+          stores("settings").put({ name: NAMED, value: book.id });
+        },
+        false,
+      ),
 
     keep() {
       void navigator.storage?.persist?.().catch(() => {});

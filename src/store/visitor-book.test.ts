@@ -317,6 +317,117 @@ describe("when the browser will not keep", () => {
   });
 });
 
+describe("starting a new book", () => {
+  const titled = () => stored("Summer in Bandung");
+
+  it("puts a blank book, named nowhere else, in the place of the visitor's", async () => {
+    const { storage, tab } = await browser(titled());
+    const visitor = await tab();
+    const told = vi.fn();
+    visitor.subscribe(told);
+    await expect(visitor.replace()).resolves.toBe(true);
+    const book = visitor.book()!;
+    expect(book).toMatchObject({ title: "", mostFilledPages: 0 });
+    expect(book.constellation).toBeUndefined();
+    expect(book.pages.every((page) => !page.items.length)).toBe(true);
+    expect(told).toHaveBeenCalled();
+    expect([...storage.stores.books.keys()]).toEqual([book.id]);
+    expect(storage.stores.pages.size).toBe(12);
+  });
+
+  it("gives the book up, so that another tab can open the new one, and shows it there on return", async () => {
+    const { tab } = await browser(titled());
+    const [first, second] = [await tab(), await tab()];
+    await first.replace();
+    // The second tab comes back into view.
+    await second.read();
+    expect(second.book()!.id).toBe(first.book()!.id);
+    expect((await hold(second)).store.book()!.title).toBe("");
+  });
+
+  it("is not done to a book that is open in another tab, and the tab says so", async () => {
+    const { storage, tab } = await browser(titled());
+    const [first, second] = [await tab(), await tab()];
+    await hold(first);
+    await settle();
+    storage.written.length = 0;
+    await expect(second.replace()).resolves.toBe(false);
+    expect(second.notices()).toEqual(["elsewhere"]);
+    expect(second.book()!.title).toBe("Summer in Bandung");
+    expect(storage.written).toEqual([]);
+  });
+
+  it.each(["full", "refused"] as const)("leaves all as it was where the browser is %s, and says so every time", async (how) => {
+    const { storage, tab } = await browser(titled());
+    const visitor = await tab();
+    const before = visitor.book()!.id;
+    storage.fail(how);
+    await expect(visitor.replace()).resolves.toBe(false);
+    expect(visitor.notices()).toEqual([how]);
+    visitor.dismiss(how);
+    await expect(visitor.replace()).resolves.toBe(false);
+    expect(visitor.notices()).toEqual([how]);
+    expect(visitor.book()!.id).toBe(before);
+    storage.fail(null);
+    expect([...storage.stores.books.keys()]).toEqual([before]);
+    // The lock was given up with it.
+    expect((await hold(await tab())).store.book()!.id).toBe(before);
+  });
+
+  it("leaves nothing of the old book, though a title was still on its way", async () => {
+    const { storage, tab } = await browser(titled());
+    const visitor = await tab();
+    let land = () => {};
+    const gate = new Promise<void>((resolve) => (land = resolve));
+    const save = storage.saveBook;
+    vi.spyOn(storage, "saveBook").mockImplementationOnce(async (...args) => {
+      await gate;
+      return save(...args);
+    });
+    await visitor.rename("Bali");
+    await visitor.rename("Bali again");
+    const replaced = visitor.replace();
+    // The field is left as the dialog opens: what that asks for is not to bring the old book back.
+    const settled = visitor.settle();
+    land();
+    await expect(replaced).resolves.toBe(true);
+    await settled;
+    visitor.flush();
+    await settle();
+    expect([...storage.stores.books.keys()]).toEqual([visitor.book()!.id]);
+    expect(storage.stores.pages.size).toBe(12);
+  });
+
+  it("goes on writing what had not been written where there was no room for a new one", async () => {
+    const { storage, tab } = await browser(titled());
+    const visitor = await tab();
+    const session = await hold(visitor);
+    storage.fail("full");
+    write(session, "kept");
+    await settle();
+    await expect(visitor.replace()).resolves.toBe(false);
+    storage.fail(null);
+    write(session, "and more", 1);
+    await settle();
+    expect((await onPages(storage)).slice(0, 2)).toEqual(["kept", "and more"]);
+  });
+
+  it("is done in memory where the browser never let itself be read, and writes over nothing there", async () => {
+    const { storage, tab } = await browser(titled());
+    storage.fail("refused");
+    const visitor = await tab();
+    write(await hold(visitor), "words");
+    // The browser answers again: a book is there that was never seen.
+    storage.fail(null);
+    const replacing = vi.spyOn(storage, "replaceBook");
+    await expect(visitor.replace()).resolves.toBe(true);
+    expect(replacing).not.toHaveBeenCalled();
+    expect(visitor.book()!.pages.every((page) => !page.items.length)).toBe(true);
+    expect([...storage.stores.books.keys()]).toEqual(["Summer in Bandung-0"]);
+    expect((await hold(visitor)).store.book()!.id).toBe(visitor.book()!.id);
+  });
+});
+
 describe("a book that cannot be read", () => {
   async function spoiled() {
     const made = await browser(stored("one"));

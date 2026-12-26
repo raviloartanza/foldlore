@@ -45,6 +45,7 @@ export function createSaver({
   /** Whether what is not written holds anything of the visitor's doing: words, not the page seen. */
   let content = !stored;
   let failing = false;
+  let stopped = false;
   /** Whether a change has come since the last write was asked, to go as that one ends. */
   let gathered = false;
   /** Since when the content not yet asked of storage has waited; null where there is none. */
@@ -76,7 +77,7 @@ export function createSaver({
   /** Asks for the writes of all that is not yet written. */
   const send = () => {
     gathered = false;
-    if (!unwritten()) return;
+    if (stopped || !unwritten()) return;
     const its = latest.pages.filter((page) => pages.has(page.id));
     const sent = { record, content, since };
     pages.clear();
@@ -137,6 +138,15 @@ export function createSaver({
       send();
       await Promise.all(sending.keys());
       return !unwritten();
+    },
+    /** For a book that is being replaced: nothing more of it is asked of storage. */
+    stop() {
+      stopped = true;
+    },
+    /** It stays after all. */
+    resume() {
+      stopped = false;
+      send();
     },
     subscribe: (listener: () => void) => {
       listeners.add(listener);

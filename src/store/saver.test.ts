@@ -230,6 +230,24 @@ describe("saving a book by itself", () => {
     expect(storage.stores.books.get(book.id)).toMatchObject({ lastPage: 4 });
   });
 
+  it("asks for nothing more once stopped, and goes on with what is left when resumed", async () => {
+    const { storage, saver, book } = await saving();
+    const writes = held(storage);
+    const first = written(book, "a");
+    saver.change(first);
+    saver.change(written(first, "ab"));
+    // The book is about to be replaced: what has gathered is not to be written after that.
+    saver.stop();
+    await writes.land();
+    void saver.flush();
+    expect(writes.asked).toEqual(["book"]);
+    // It was not replaced after all.
+    saver.resume();
+    expect(writes.asked).toEqual(["book", "page"]);
+    await writes.land();
+    expect(await textIn(storage, book)).toEqual(["ab"]);
+  });
+
   it("writes nothing for a book that reads the same", async () => {
     const { storage, saver, book } = await saving();
     saver.change({ ...book });

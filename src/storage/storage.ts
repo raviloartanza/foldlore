@@ -20,6 +20,11 @@ export type Storage = {
   /** The visitor's record, any of its pages with it, and its name in the settings: all or none. */
   saveBook(record: BookRecord, pages?: readonly Page[]): Promise<Result>;
   savePage(page: Page): Promise<Result>;
+  /**
+   * The book in the place of the visitor's: its record, its pages, and its name written, and
+   * the old record and its pages deleted, all or none.
+   */
+  replaceBook(book: Book): Promise<Result>;
   /** Asks the browser not to clear what is kept; some ask the visitor first. */
   keep(): void;
 };
