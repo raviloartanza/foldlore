@@ -34,6 +34,8 @@ const TORN = [
 ];
 /** Of so many scraps one ends as a star: of more where many fly. */
 const STARS = { many: 5, few: 3 };
+/** Where few fly, on a small window, each is larger. */
+const GROWN = { many: 1, few: 1.25 };
 /** A point of light: four rays, as long as this, and as thin at the waist. */
 const RAY = 0.038;
 const WAIST = 0.09;
@@ -71,7 +73,8 @@ function ray() {
 const night = () => document.documentElement.dataset.theme !== "light";
 
 export function createRenewal() {
-  const count = window.innerWidth < 1024 ? 80 : 200;
+  const few = window.innerWidth < 1024;
+  const count = few ? 80 : 200;
 
   // Leaf is so thin and bright that its own colour is what is seen: dull, lit, or flashing,
   // by the way each facet faces.
@@ -102,7 +105,8 @@ export function createRenewal() {
     const gold = colourOf("gold");
     tones.dull.value.copy(colourOf("brass")).multiplyScalar(dark ? 0.55 : 0.42);
     tones.gold.value.copy(gold).multiplyScalar(dark ? 1.05 : 0.82).lerp(colourOf("brass"), dark ? 0 : 0.35);
-    tones.flash.value.copy(gold).lerp(colourOf("white"), 0.55).multiplyScalar(dark ? 1.7 : 1.3);
+    // By day a flash near white would be lost in the ivory: it stays a gold.
+    tones.flash.value.copy(gold).lerp(colourOf("white"), dark ? 0.55 : 0.2).multiplyScalar(dark ? 1.7 : 1.15);
     // On the ivory chart a star is a point of brass; on the night's plate, of light.
     if (dark) star.value.copy(gold).lerp(colourOf("white"), 0.3).multiplyScalar(1.5);
     else star.value.copy(colourOf("brass")).lerp(gold, 0.3);
@@ -152,10 +156,11 @@ export function createRenewal() {
         spot.set(pose.x, pose.y, pose.z);
         turned.setFromAxisAngle(axis.set(pose.ax, pose.ay, pose.az), pose.angle);
         // No two are torn alike: one long and thin, the next short and broad.
-        const [size, long] = [pose.scale * (1 - 0.7 * pose.glint), 0.6 + ((i * 7) % 11) / 11];
+        const grown = few ? GROWN.few : GROWN.many;
+        const [size, long] = [grown * pose.scale * (1 - 0.7 * pose.glint), 0.6 + ((i * 7) % 11) / 11];
         scraps.setMatrixAt(i, placed.compose(spot, turned, sized.set(size * long, size / Math.sqrt(long), size)));
         // Some end as stars, the large scraps as the brighter ones.
-        const shines = i % (count > 100 ? STARS.many : STARS.few) ? 0 : pose.glint * pose.scale ** 1.4;
+        const shines = i % (few ? STARS.few : STARS.many) ? 0 : pose.glint * pose.scale ** 1.4;
         stars.setMatrixAt(i, shines ? placed.compose(spot, facing, sized.setScalar(RAY * shines)) : none);
       }
       for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
