@@ -98,13 +98,15 @@ export type Holder = {
   canvas: HTMLCanvasElement;
   /** The quality step the device is held at. */
   step(): number;
-  /** Judges a movement's frames, and steps quality down if they did not hold. */
-  judge(times: Float32Array, timed: number): void;
+  /** A frame of a movement, drawn as one, `elapsed` ms after the one before it. */
+  counted(elapsed: number): void;
+  /** A movement is over: the step for the next is taken. */
+  over(): void;
   /** Nothing is moving any more. */
   rest(): void;
 };
 
-export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, judge, rest }: Holder) {
+export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, counted, over, rest }: Holder) {
   const stage = new Stage();
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 100);
   // From the upper left.
@@ -112,7 +114,9 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
   key.position.set(-1.5, 1.9, 2.3);
   key.castShadow = true;
   const shadow = key.shadow;
-  shadow.mapSize.setScalar(window.innerWidth < 768 ? 1024 : 2048);
+  /** The finest this window is given; a quality step may give it less. */
+  const finest = window.innerWidth < 768 ? 1024 : 2048;
+  shadow.mapSize.setScalar(finest);
   Object.assign(shadow.camera, { left: -1.6, right: 1.6, top: 1.3, bottom: -1.3, near: 0.5, far: 7 });
   shadow.radius = 5;
   shadow.bias = -0.0002;
@@ -178,8 +182,6 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
   const size = { width: 0, height: 0, resolution: 0 };
   const shape: Sheet = { width: 1, height: HEIGHT, gutter: 0.008 };
   const fold = newFold();
-  const times = new Float32Array(60);
-  let timed = 0;
 
   /** The device's pixels for each of the page's, as the canvas is laid out. */
   const deviceRatio = () => layout?.viewport.dpr ?? window.devicePixelRatio;
@@ -289,7 +291,7 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
     resolution(layout.viewport.dpr);
     draw();
     rest();
-    judge(times, timed);
+    over();
     prune();
     ended.done(ended.turned);
   };
@@ -301,7 +303,8 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
     let travelling = true;
     // Frame times are judged as they are; motion is never let jump more than a few frames.
     const elapsed = turn.last ? now - turn.last : 0;
-    if (elapsed > 0) times[timed++ % times.length] = elapsed;
+    // Only frames drawn as the movement is: not those at all the device's pixels.
+    if (exact.value === 0) counted(elapsed);
     const passed = elapsed > 0 ? Math.min(64, elapsed) : 16;
     turn.last = now;
     const { handover, turnEase } = turn.motion;
@@ -350,7 +353,6 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
   const run = () => {
     cancelAnimationFrame(request);
     request = 0;
-    timed = 0;
     wake();
   };
 
@@ -503,10 +505,11 @@ export function openBook(renderer: WebGPURenderer, skin: Skin, { canvas, step, j
       rest();
     },
 
-    /** Softer shadows where the device cannot hold fine ones. */
+    /** Softer shadows where the device cannot hold fine ones, and fine ones again where it can. */
     settle(to: number) {
-      if (QUALITY[to].shadow >= shadow.mapSize.x) return;
-      shadow.mapSize.setScalar(QUALITY[to].shadow);
+      const side = Math.min(finest, QUALITY[to].shadow);
+      if (side === shadow.mapSize.x) return;
+      shadow.mapSize.setScalar(side);
       shadow.map?.dispose();
       shadow.map = null;
       shadow.needsUpdate = true;

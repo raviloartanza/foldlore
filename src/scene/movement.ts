@@ -207,7 +207,7 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
 
   return {
     /** Lays out the movement for this view; the closed book is not yet lent. */
-    set(next: MovementView) {
+    set(next: MovementView, share = 1) {
       view = next;
       const { layout } = next;
       const box = next.frame.getBoundingClientRect();
@@ -230,7 +230,7 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
       });
       pictureOf(next.leaves.under);
       path = next.gilding && gildingPath(next.gilding.figure);
-      flecks = next.gilding && createFlecks(next.gilding.figure, count, gilding);
+      flecks = next.gilding && createFlecks(next.gilding.figure, Math.round(count * share), gilding);
       closed.waveMap(next.gilding?.wave ?? null);
     },
 
@@ -304,7 +304,8 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
       // Each fleck where the time has it.
       let any = false;
       if (flecks) {
-        for (let i = 0; i < count; i++) {
+        flying.count = flecks.count;
+        for (let i = 0; i < flecks.count; i++) {
           if (flecks.place(i, time, pose)) {
             any = true;
             flying.setColorAt(i, shade.copy(dull).lerp(glint, flashOf(pose)));

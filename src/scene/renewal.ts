@@ -119,9 +119,9 @@ export function createRenewal() {
 
     /**
      * Lays out one new book's flight: from the foil of the sheet (cover/gold.ts) into what the
-     * window shows of the sky.
+     * window shows of the sky, with `share` of the flecks (quality.ts).
      */
-    set(sheet: HTMLCanvasElement, sky: Sky, score: RisingScore, from: { x: number; y: number }) {
+    set(sheet: HTMLCanvasElement, sky: Sky, score: RisingScore, from: { x: number; y: number }, share: number) {
       // A quarter of the front board's size is fine enough to find foil by.
       const small = document.createElement("canvas");
       small.width = Math.round(CLOSED_BOOK.width / 4);
@@ -130,9 +130,13 @@ export function createRenewal() {
       const k = sheet.width / CLOSED_BOOK.sheet.width;
       context.drawImage(sheet, 0, 0, CLOSED_BOOK.width * k, CLOSED_BOOK.height * k, 0, 0, small.width, small.height);
       const { data } = context.getImageData(0, 0, small.width, small.height);
-      const spots = spotsOf(data, small.width, CLOSED_BOOK.width / small.width, count);
+      const flying = Math.round(count * share);
+      const spots = spotsOf(data, small.width, CLOSED_BOOK.width / small.width, flying);
       flecks = createRisingFlecks(spots, sky, score, from);
-      for (let i = 0; i < count; i++) for (const mesh of meshes) mesh.setMatrixAt(i, none);
+      for (const mesh of meshes) {
+        mesh.count = flying;
+        for (let i = 0; i < count; i++) mesh.setMatrixAt(i, none);
+      }
     },
 
     /** Each scrap, and each point of light, where the time has it. */

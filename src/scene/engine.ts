@@ -16,7 +16,7 @@ import type { Toward } from "./motion";
 import { createMovement, type MovementView } from "./movement";
 import { openBook, type SheetSpec, type TurnHandle, type View } from "./open";
 import { createRun, openingScore, type Moment, type Way } from "./opening";
-import { budgetFor, ratioAt, stepFor } from "./quality";
+import { createJudge, QUALITY, ratioAt } from "./quality";
 import { createRenewal } from "./renewal";
 import { risingScore, type Rising } from "./rising";
 
@@ -132,30 +132,25 @@ export async function createScene(onLost: () => void): Promise<Scene> {
   let gone = false;
   let request = 0;
   let last = 0;
+  /** The quality step drawn at: the judge's, taken between one movement and the next. */
   let step = 0;
-  const times = new Float32Array(60);
-  let timed = 0;
+  const judge = createJudge();
   let readout: HTMLElement | null = null;
 
-  const report = (rate: number | null) => {
-    if (readout) readout.textContent = `${rate ?? "–"} fps · step ${step} · ${backend}`;
+  const report = () => {
+    const pace = judge.pace();
+    if (readout) readout.textContent = `${pace ? Math.round(1000 / pace) : "–"} fps · step ${step} · ${backend}`;
   };
 
-  /** Steps quality down, never up: what a device could not hold once it will not later. */
-  const settle = (to: number) => {
-    if (to <= step) return;
-    step = to;
-    opened?.settle(step);
-    report(null);
+  /** A frame of a movement, `elapsed` ms after the one before it; none before the first. */
+  const counted = (elapsed: number) => {
+    if (elapsed) judge.frame(elapsed, window.innerWidth);
   };
-  const judge = (frames: Float32Array, count: number) => {
-    if (count < 6) return;
-    const judged = Math.min(count, frames.length);
-    let total = 0;
-    for (let i = 0; i < judged; i++) total += frames[i];
-    const each = total / judged;
-    settle(stepFor(step, each, budgetFor(window.innerWidth)));
-    report(Math.round(1000 / each));
+  /** A movement is over: what its frames said of the pace is taken up. */
+  const over = () => {
+    step = judge.take();
+    opened?.settle(step);
+    report();
   };
 
   // ——— The movement from the one to the other ———
@@ -174,7 +169,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     return score;
   };
 
-  const openStage = () => (opened ??= openBook(renderer, skin, { canvas, step: () => step, judge, rest }));
+  const openStage = () => (opened ??= openBook(renderer, skin, { canvas, step: () => step, counted, over, rest }));
   const moves = () =>
     (movement ??= createMovement(closed, openStage().lend(), durationOf(token("--duration-gilding"))));
 
@@ -194,9 +189,9 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     stop();
     movement!.end();
     const { run, view, told } = ended;
+    over();
     if (run.way === "open") {
       opened!.show(view);
-      judge(times, timed);
       told.done("open");
     } else {
       void stand(view.frame).then(() => told.done("close"));
@@ -207,7 +202,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     request = 0;
     if (!playing) return;
     const elapsed = last ? now - last : 0;
-    if (elapsed) times[timed++ % times.length] = elapsed;
+    counted(elapsed);
     last = now;
     // A slow device keeps the movement's length and loses frames, not the other way about.
     playing.run.step(elapsed || 16);
@@ -222,14 +217,15 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     const open = openStage();
     open.hold(view.layout);
     const moving = moves();
-    moving.set(view);
+    moving.set(view, QUALITY[step].flecks);
     for (const texture of moving.textures()) renderer.initTexture(texture);
+    // Its pictures have just been given to the graphics card.
+    judge.unsettle();
     const run = createRun(scored(), way, { gilded: !view.gilding });
     playing = { run, view, told };
     const own = playing;
     moving.start();
     last = 0;
-    timed = 0;
     render();
     request = requestAnimationFrame(roll);
     return {
@@ -338,6 +334,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     rising = null;
     stop();
     rest();
+    over();
     closed.stage.remove(...renewal!.meshes);
     closed.unrise();
     aim(closed.camera, closedFraming(framing()));
@@ -345,7 +342,6 @@ export async function createScene(onLost: () => void): Promise<Scene> {
       // The copy left over the window as the canvas went back.
       still?.remove();
       still = null;
-      judge(times, timed);
       ended.told.done();
     });
   };
@@ -354,7 +350,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     request = 0;
     if (!rising) return;
     const elapsed = last ? now - last : 0;
-    if (elapsed) times[timed++ % times.length] = elapsed;
+    counted(elapsed);
     last = now;
     // A slow device keeps the movement's length and loses frames; a long stall is not gone
     // over, so that the whole of it is seen.
@@ -363,8 +359,12 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     paint();
     request = requestAnimationFrame(rise);
   };
-  // Put aside and come back to, it goes on from where it was.
-  const aside = () => void (rising && (last = 0));
+  // Put aside and come back to, it goes on from where it was; and the frames of the return say
+  // nothing of the device.
+  const aside = () => {
+    if (rising) last = 0;
+    judge.unsettle();
+  };
   document.addEventListener("visibilitychange", aside);
 
   const renew = ({ host, frame: from_, sheet }: Leaving, told: NonNullable<typeof rising>["told"]): Renewal | null => {
@@ -387,12 +387,12 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     made.theme();
     closed.dress(sheet);
     renderer.initTexture(closed.textures()[0]);
-    made.set(sheet, wide, score, from);
+    made.set(sheet, wide, score, from, QUALITY[step].flecks);
+    judge.unsettle();
     closed.stage.add(...made.meshes);
     rising = { score, time: 0, from, frame: from_, told };
     const own = rising;
     last = 0;
-    timed = 0;
     paint();
     request = requestAnimationFrame(rise);
     return {
@@ -424,7 +424,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     request = 0;
     if (mode !== "closed" || !drawable) return;
     const passed = last ? Math.min(64, now - last) : 16;
-    if (last) times[timed++ % times.length] = now - last;
+    counted(last ? now - last : 0);
     last = now;
     const moving = closed.step(passed);
     fit(moving ? ratioAt(step, window.devicePixelRatio) : window.devicePixelRatio);
@@ -432,13 +432,12 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     if (moving) request = requestAnimationFrame(tick);
     else {
       rest();
-      judge(times, timed);
+      over();
     }
   };
   const wake = () => {
     if (mode !== "closed" || request || !drawable) return;
     last = 0;
-    timed = 0;
     request = requestAnimationFrame(tick);
   };
   const stop = () => {
@@ -447,6 +446,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
   };
 
   const sized = new ResizeObserver(() => {
+    judge.unsettle();
     if (!request) redraw();
   });
 
@@ -470,7 +470,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     readout ??= stagingReadout(host);
     if (readout) {
       host.append(readout);
-      report(null);
+      report();
     }
   };
 
@@ -490,6 +490,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     built ??= breathe().then(closed.compile);
     await built;
     if (gone || mode !== "closed") return;
+    judge.unsettle();
     drawable = true;
     redraw();
   }
@@ -553,6 +554,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     },
 
     theme() {
+      judge.unsettle();
       closed.theme();
       opened?.theme();
       movement?.theme();
