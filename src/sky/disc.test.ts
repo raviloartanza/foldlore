@@ -55,6 +55,39 @@ describe("the chart read from the page's own drawing", () => {
   });
 });
 
+describe("a circle of the drawing", () => {
+  const read = (inner: string) => {
+    const layer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    layer.innerHTML = inner;
+    document.body.appendChild(layer);
+    const made = readChart([layer]);
+    layer.remove();
+    return made.filter((mark) => mark.type === "line");
+  };
+
+  it("is a hairline where the styles make it one, whatever wash its class asks for", () => {
+    const style = document.head.appendChild(document.createElement("style"));
+    style.textContent = ".r > circle { vector-effect: non-scaling-stroke }";
+    const [ring, ...rest] = read(`<g class="r"><circle r="100" class="t t-ochre" stroke-width="42"/></g>`);
+    style.remove();
+    expect(rest).toEqual([]);
+    expect(ring).toMatchObject({ ink: "line", width: 0 });
+  });
+
+  it("has a long dash follow it, so that the dash's long sides are drawn smooth", () => {
+    const dashes = read(`<circle cx="0" cy="0" r="200" class="k" stroke-width="5" stroke-dasharray="100 528.3"/>`);
+    expect(dashes).toHaveLength(2);
+    for (const dash of dashes) {
+      expect(dash).toMatchObject({ width: 5 });
+      expect(dash.points.length).toBeGreaterThan(8);
+      for (let i = 0; i < dash.points.length; i += 2) expect(Math.hypot(dash.points[i], dash.points[i + 1])).toBeCloseTo(200, 1);
+    }
+    const [x0, y0] = dashes[0].points;
+    const [x1, y1] = dashes[0].points.slice(-2);
+    expect(2 * 200 * Math.asin(Math.hypot(x1 - x0, y1 - y0) / 400)).toBeCloseTo(100, 0);
+  });
+});
+
 describe("the whole disc", () => {
   it("adds nothing that either screen shows before it has turned", () => {
     expect(disc.slice(0, marks.length)).toEqual(marks);

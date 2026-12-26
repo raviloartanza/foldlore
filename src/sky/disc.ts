@@ -131,15 +131,31 @@ function shape(made: Mark[], element: Element, matrix: Matrix, classes: Set<stri
 
   if (element.tagName === "circle") {
     const [cx, cy, r] = [number("cx"), number("cy"), number("r")];
+    // Where the styles make a ring a hairline, that goes before its class: the drawing shows
+    // no wash there (sky.css, the 1 px lines).
+    if (!classes.has("k") && getComputedStyle(element).getPropertyValue("vector-effect") === "non-scaling-stroke")
+      return line(round(cx, cy, r), "line");
     if (!classes.has("k")) return line(round(cx, cy, r), tint ?? "line", tint ? stroke : 0);
     // Ticks: short lines across the circle, one at every dash.
     const [dash, gap] = (element.getAttribute("stroke-dasharray") ?? "").split(" ").map(Number);
     const count = Math.round((2 * Math.PI * r) / (dash + gap));
     for (let i = 0; i < count; i++) {
-      const a = (i * (dash + gap) + dash / 2) / r;
-      const [cos, sin] = [Math.cos(a), Math.sin(a)];
-      const [from, to] = [r - stroke / 2, r + stroke / 2];
-      line([cx + from * cos, cy + from * sin, cx + to * cos, cy + to * sin], "line", dash);
+      const from = (i * (dash + gap)) / r;
+      // A tick is wider than it is long across the ring: a stub along the radius. A dash that
+      // is longer than the ring is wide follows the ring, so that its long sides are smooth.
+      if (dash <= stroke) {
+        const [cos, sin] = [Math.cos(from + dash / 2 / r), Math.sin(from + dash / 2 / r)];
+        const [inner, outer] = [r - stroke / 2, r + stroke / 2];
+        line([cx + inner * cos, cy + inner * sin, cx + outer * cos, cy + outer * sin], "line", dash);
+        continue;
+      }
+      const parts = Math.max(8, Math.ceil(dash / 10));
+      const arc: number[] = [];
+      for (let part = 0; part <= parts; part++) {
+        const a = from + (dash * part) / parts / r;
+        arc.push(cx + r * Math.cos(a), cy + r * Math.sin(a));
+      }
+      line(arc, "line", stroke);
     }
     return;
   }
