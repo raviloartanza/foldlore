@@ -180,7 +180,8 @@ describe("joining the stars", () => {
     await faded();
     // Gold, and the one button now: the book is opened by it from here on.
     expect(document.documentElement.dataset.figure).toBe("gold");
-    expect(document.activeElement).toBe(openButton());
+    // The focus is moved by an effect, which may run after the open book is out of the page.
+    await waitFor(() => expect(document.activeElement).toBe(openButton()));
     expect(titleField()).toBeDefined();
   });
 
@@ -235,7 +236,7 @@ describe("the closed book", () => {
     await open();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Close the book" })));
     await faded();
-    expect(document.activeElement).toBe(openButton());
+    await waitFor(() => expect(document.activeElement).toBe(openButton()));
     expect(document.querySelector("main")!.hasAttribute("inert")).toBe(false);
   });
 
