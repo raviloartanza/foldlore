@@ -21,33 +21,32 @@ import { createRisingFlecks, risingPose, spotsOf, type RisingScore, type Sky } f
 import { seeded } from "./textures";
 import { colourOf } from "./tokens";
 
-/** The torn outline of a scrap, in scene units: about a fortieth of a page across. */
+/**
+ * A scrap of leaf, in scene units, about a fortieth of a page long: at places along it, how far
+ * its torn edges reach above and below, and how far it is creased out of its plane there.
+ */
 const TORN = [
-  [-0.0135, 0.0025],
-  [-0.0085, 0.0065],
-  [-0.0048, 0.0118],
-  [0.0012, 0.0062],
-  [0.0092, 0.0089],
-  [0.0136, 0.0004],
-  [0.0062, -0.0026],
-  [0.0068, -0.0108],
-  [-0.0019, -0.0058],
-  [-0.0094, -0.0072],
+  { along: -0.0145, above: 0.0012, below: -0.001, crease: 0.0024 },
+  { along: -0.0078, above: 0.0086, below: -0.0052, crease: -0.0022 },
+  { along: 0.0004, above: 0.0046, below: -0.0084, crease: 0.003 },
+  { along: 0.0079, above: 0.0071, below: -0.0031, crease: -0.0018 },
+  { along: 0.0142, above: 0.0004, below: -0.0014, crease: 0.0014 },
 ];
-/** How far its middle and its torn edge stand out of its plane: creased, not flat. */
-const CREASE = { middle: 0.0052, edge: 0.0024 };
 /** Of so many scraps one ends as a star: of more where many fly. */
 const STARS = { many: 5, few: 3 };
 /** A point of light: four rays, as long as this, and as thin at the waist. */
 const RAY = 0.038;
 const WAIST = 0.09;
 
-/** A fan of facets round a raised middle, each with its own face: flat to none of them. */
+/** A torn strip folded to and fro: a few broad faces, each catching the light in its own time. */
 function scrap() {
-  const random = seeded(3);
-  const rim = TORN.map(([x, y]) => [x, y, (random() - 0.5) * 2 * CREASE.edge]);
-  const at: number[] = [];
-  rim.forEach((from, i) => at.push(0, 0, CREASE.middle, ...from, ...rim[(i + 1) % rim.length]));
+  const above = (at: (typeof TORN)[number]) => [at.along, at.above, at.crease];
+  // The lower edge is creased the other way and less, which twists every face out of true.
+  const below = (at: (typeof TORN)[number]) => [at.along, at.below, -0.5 * at.crease];
+  const at = TORN.slice(1).flatMap((to, i) => {
+    const from = TORN[i];
+    return [below(from), below(to), above(to), below(from), above(to), above(from)].flat();
+  });
   const made = new BufferGeometry();
   made.setAttribute("position", new Float32BufferAttribute(at, 3));
   made.computeVertexNormals();
@@ -152,7 +151,9 @@ export function createRenewal() {
         }
         spot.set(pose.x, pose.y, pose.z);
         turned.setFromAxisAngle(axis.set(pose.ax, pose.ay, pose.az), pose.angle);
-        scraps.setMatrixAt(i, placed.compose(spot, turned, sized.setScalar(pose.scale * (1 - 0.7 * pose.glint))));
+        // No two are torn alike: one long and thin, the next short and broad.
+        const [size, long] = [pose.scale * (1 - 0.7 * pose.glint), 0.6 + ((i * 7) % 11) / 11];
+        scraps.setMatrixAt(i, placed.compose(spot, turned, sized.set(size * long, size / Math.sqrt(long), size)));
         // Some end as stars, the large scraps as the brighter ones.
         const shines = i % (count > 100 ? STARS.many : STARS.few) ? 0 : pose.glint * pose.scale ** 1.4;
         stars.setMatrixAt(i, shines ? placed.compose(spot, facing, sized.setScalar(RAY * shines)) : none);
