@@ -99,6 +99,7 @@
   --ease-cover: cubic-bezier(0.5, 0.04, 0.22, 1); /* a heavy board: slow to start, no bounce */
   --ease-camera: cubic-bezier(0.45, 0, 0.18, 1);
   --duration-closing: 1350ms;
+  --duration-new-book: 2000ms; /* always seen in full */
   --duration-draw-step: 170ms;
   --duration-sink: 600ms;
   /* The sky: a page star lit, and the next one after it. */

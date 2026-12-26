@@ -63,10 +63,12 @@ const noChanges = () => () => {};
 
 export type ClosedBookHandle = Pick<
   Cover,
-  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "wave" | "lettering" | "stands"
+  "draw" | "take" | "finish" | "settle" | "unfinish" | "show" | "frame" | "holds" | "gold" | "leaving" | "wave" | "lettering" | "stands"
 > & {
   /** Puts the keyboard on the book's button. */
   focus(): void;
+  /** The keyboard on the star it would stand on. */
+  focusStar(): void;
 };
 
 export function ClosedBook({
@@ -137,10 +139,12 @@ export function ClosedBook({
       frame: () => cover.current!.frame(),
       holds: () => cover.current!.holds(),
       gold: (title) => cover.current!.gold(title),
+      leaving: (title) => cover.current!.leaving(title),
       wave: () => cover.current!.wave(),
       lettering: (title) => cover.current!.lettering(title),
       stands: (on, fade) => cover.current!.stands(on, fade),
       focus: () => opener.current?.focus({ preventScroll: true }),
+      focusStar: () => host.current?.querySelector<HTMLElement>('.cover-button[tabindex="0"]')?.focus({ preventScroll: true }),
     }),
     [],
   );

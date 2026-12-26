@@ -31,6 +31,7 @@ import {
   output,
   select,
   sign,
+  sin,
   smoothstep,
   texture,
   uv,
@@ -41,6 +42,7 @@ import {
 import { CLOSED_BOOK } from "@/book/closed-book";
 import { PAGE_WIDTH } from "@/book/types";
 import type { Tiles } from "./grain.worker";
+import { RELEASE } from "./rising";
 
 type Colour = (name: string) => Color;
 
@@ -95,6 +97,12 @@ export type Tooled = {
    * past 1 once every part is foil.
    */
   wave: { map: TextureNode; at: UniformNode<"float", number> };
+  /**
+   * The new book's movement (rising.ts): how far down the cover the gold has come loose, -1
+   * while none has; and how far the pressing has gone over to the blank cover's, which the sheet
+   * then holds in blue (src/cover/gold.ts, `drawLeaving`).
+   */
+  release: { front: UniformNode<"float", number>; blank: UniformNode<"float", number> };
 };
 
 const units = (length_: number) => length_ / PAGE_WIDTH;
@@ -130,8 +138,8 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
   let lines: Node<"float"> = float(0);
   /** The foil's own colour, under which it is never seen (`KEPT`). */
   let kept: Node<"vec3"> | null = null;
-  /** What the gilding's wave adds over the lit surface. */
-  let lit: { thread: Node<"float">; head: Node<"float"> } | null = null;
+  /** What the gilding's wave, or gold coming loose, adds over the lit surface. */
+  let lit: { thread: Node<"float">; blaze: Node<"float"> } | null = null;
   if (tooled) {
     const joint = units(CLOSED_BOOK.spine.joint[0] + CLOSED_BOOK.spine.joint[1]) / 2;
     shade = shade.sub(ramp(0.026, 0.002, abs(at.x.sub(joint))).mul(0.42));
@@ -219,14 +227,28 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
     const thread = waved.g.mul(float(1).sub(laidDown)).mul(onBoard);
     // The head of the wave: a band of light where it stands.
     const head = part.mul(smoothstep(0.075, 0, abs(passed.sub(0.005)))).mul(onBoard);
-    const metal = drawn.r.mul(onBoard).mul(laidDown);
+    // A new book: where the front has passed, the old gold has left the leather. It burns
+    // bright for a moment as it comes loose.
+    const [a, b, c, d] = RELEASE.waves;
+    const px = where.x.mul(sheet.width);
+    const py = float(1).sub(where.y).mul(sheet.height);
+    const release = clamp(py.div(CLOSED_BOOK.height), 0, 1)
+      .mul(RELEASE.down)
+      .add(float(1).sub(clamp(px.div(CLOSED_BOOK.width), 0, 1)).mul(RELEASE.across))
+      .add(sin(px.mul(a).add(py.mul(b))).mul(sin(py.mul(d).add(px.mul(c)))).mul(RELEASE.ripple));
+    const past = tooled.release.front.sub(release);
+    const held = float(1).sub(smoothstep(-0.012, 0.012, past));
+    const loosening = smoothstep(0.075, 0, abs(past.add(0.012))).mul(drawn.r).mul(onBoard);
+    const metal = drawn.r.mul(onBoard).mul(laidDown).mul(held);
     // On the gold and the thread only: on the skin the lamp that follows the wave shines, and
     // a light of its own there would show the edge of the wave's map round every star.
-    lit = { thread, head: head.mul(drawn.r.add(waved.g.mul(0.35)).clamp(0, 1)) };
+    const headed = head.mul(drawn.r.add(waved.g.mul(0.35)).clamp(0, 1));
+    lit = { thread, blaze: headed.mul(headed).mul(0.75).add(loosening.mul(0.85)) };
 
     // The stamp's walls: the slope of its depth, a few page units either way.
     const near = 2.2;
-    const depth = (dx: number, dy: number) => drawn.sample(where.add(vec2(dx / sheet.width, dy / sheet.height))).g;
+    const depthOf = (at_: Node<"vec4">) => mix(at_.g, at_.b, tooled.release.blank);
+    const depth = (dx: number, dy: number) => depthOf(drawn.sample(where.add(vec2(dx / sheet.width, dy / sheet.height))));
     const slope = vec2(depth(near, 0).sub(depth(-near, 0)), depth(0, near).sub(depth(0, -near)))
       .mul(0.0034 / (2 * units(near)))
       .mul(onBoard)
@@ -240,7 +262,7 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
       .mul(height.mul(0.12).add(0.95))
       .mul(broad.r.sub(0.5).mul(0.16).add(1));
 
-    material.colorNode = vec4(mix(hide.mul(float(1).sub(drawn.g.mul(onBoard).mul(laidDown).mul(0.3))), laid, foil), 1);
+    material.colorNode = vec4(mix(hide.mul(float(1).sub(depthOf(drawn).mul(onBoard).mul(laidDown).mul(0.3))), laid, foil), 1);
     material.metalnessNode = foil;
     kept = laid.mul(foil).mul(KEPT);
     material.roughnessNode = mix(
@@ -257,12 +279,12 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
   const mapped = neutralToneMapping(output.rgb, float(1)) as unknown as Node<"vec3">;
   const seen = kept ? max(mapped, kept) : mapped;
   if (lit) {
-    // The thread as the drawing lays it, in its own colour whatever the light; and the wave's
-    // own light on the thread and the gold under its head.
+    // The thread as the drawing lays it, in its own colour whatever the light; and the light
+    // of the wave on the thread and the gold under its head, or of gold coming loose.
     const lay = colour("brass").clone().lerp(colour("silver"), 0.38);
     const blaze = colour("gold").clone().lerp(colour("white"), 0.55);
     const strung = mix(seen, vec3(lay.r, lay.g, lay.b), lit.thread);
-    material.outputNode = vec4(strung.add(vec3(blaze.r, blaze.g, blaze.b).mul(lit.head.mul(lit.head).mul(0.75))), 1);
+    material.outputNode = vec4(strung.add(vec3(blaze.r, blaze.g, blaze.b).mul(lit.blaze)), 1);
   } else {
     material.outputNode = vec4(seen, 1);
   }

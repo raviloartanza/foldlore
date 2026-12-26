@@ -183,14 +183,25 @@ export function drawWave(canvas: HTMLCanvasElement, figure: Constellation, k: nu
 
 const RED = "rgb(255, 0, 0)";
 const green = (depth: number) => `rgb(0, ${Math.round(255 * depth)}, 0)`;
+const blue = (depth: number) => `rgb(0, 0, ${Math.round(255 * depth)})`;
 /** How deep a blind star is pressed, and foil. */
 const BLIND = 0.72;
 const FOIL = 1;
 /** Far enough that a shape drawn there is not seen, only the soft shadow it throws back. */
 const ASIDE = 8192;
 
-/** Draws the sheet on `canvas`, `k` pixels to a page unit, its title in `family`. */
-export function drawGold(canvas: HTMLCanvasElement, figure: Constellation | null, title: string, family: string, k: number) {
+/**
+ * Draws the sheet on `canvas`, `k` pixels to a page unit, its title in `family`. `pressing`
+ * says in which colour its depth is drawn.
+ */
+export function drawGold(
+  canvas: HTMLCanvasElement,
+  figure: Constellation | null,
+  title: string,
+  family: string,
+  k: number,
+  pressing = green,
+) {
   canvas.width = Math.round(sheet.width * k);
   canvas.height = Math.round(sheet.height * k);
   const metal = canvas.getContext("2d")!;
@@ -260,7 +271,7 @@ export function drawGold(canvas: HTMLCanvasElement, figure: Constellation | null
     depth.setTransform(k, 0, 0, k, -ASIDE, 0);
     depth.translate(shape.x, shape.y);
     depth.scale(shape.scale, shape.scale);
-    depth.shadowColor = green(depthAt);
+    depth.shadowColor = pressing(depthAt);
     depth.shadowBlur = 2.4 * k;
     depth.shadowOffsetX = ASIDE;
     for (const [x, y] of GLYPHS[shape.magnitude].tips) {
@@ -276,8 +287,8 @@ export function drawGold(canvas: HTMLCanvasElement, figure: Constellation | null
   for (const shape of shapes) {
     const deep = shape.metal ? FOIL : BLIND;
     // The leather gives round the stamp, and the stamp itself sinks sharp into it.
-    stamp(depth, shape, green(deep * 0.42), 9 * k, 3);
-    stamp(depth, shape, green(deep * (shape.kind === "star" ? 0.72 : 1)), 2 * k, 0);
+    stamp(depth, shape, pressing(deep * 0.42), 9 * k, 3);
+    stamp(depth, shape, pressing(deep * (shape.kind === "star" ? 0.72 : 1)), 2 * k, 0);
     if (shape.kind === "star") cut(shape, deep);
     if (shape.metal) stamp(metal, shape, RED, 0, 0);
   }
@@ -286,4 +297,18 @@ export function drawGold(canvas: HTMLCanvasElement, figure: Constellation | null
   metal.globalCompositeOperation = "lighter";
   metal.drawImage(under, 0, 0);
   metal.globalCompositeOperation = "source-over";
+}
+
+/**
+ * The sheet of a new book's movement (src/scene/rising.ts): the gold as it is now, and in blue
+ * the pressing of the blank cover that takes its place.
+ */
+export function drawLeaving(canvas: HTMLCanvasElement, figure: Constellation | null, title: string, family: string, k: number) {
+  drawGold(canvas, figure, title, family, k);
+  const blank = document.createElement("canvas");
+  drawGold(blank, null, "", family, k, blue);
+  const context = canvas.getContext("2d")!;
+  context.globalCompositeOperation = "lighter";
+  context.drawImage(blank, 0, 0);
+  context.globalCompositeOperation = "source-over";
 }

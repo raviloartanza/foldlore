@@ -7,6 +7,7 @@ import { breathe, closedStage } from "./closed";
 import { createCanvas, stagingReadout } from "./canvas";
 import { token } from "./css";
 import { durationOf, easeOf } from "./ease";
+import { aim, closedFraming, framing, spread } from "./framing";
 import type { Tiles } from "./grain.worker";
 import { createRenderer, smoothFor } from "./graphics";
 import type { Mesh, Object3D } from "three/webgpu";
@@ -16,10 +17,26 @@ import { createMovement, type MovementView } from "./movement";
 import { openBook, type SheetSpec, type TurnHandle, type View } from "./open";
 import { createRun, openingScore, type Moment, type Way } from "./opening";
 import { budgetFor, ratioAt, stepFor } from "./quality";
+import { createRenewal } from "./renewal";
+import { risingScore, type Rising } from "./rising";
 
 export type { SheetSpec, Sides, TurnHandle, View } from "./open";
 export type { Lifted, MovementView } from "./movement";
 export type { Moment, Way } from "./opening";
+export type { Rising } from "./rising";
+
+/** What the new book's movement is played over. */
+export type Leaving = {
+  /** Over the whole window: the canvas goes there while it plays. */
+  host: HTMLElement;
+  /** Where the closed book stands. */
+  frame: HTMLElement;
+  /** The sheet of the gold that leaves, the blank cover's pressing in its blue (cover/gold.ts, `drawLeaving`). */
+  sheet: HTMLCanvasElement;
+};
+
+/** The new book's movement under way: always seen in full, unless the window changes. */
+export type Renewal = { finish(): void };
 
 /** A movement of the book under way. */
 export type Movement = {
@@ -58,6 +75,14 @@ export type Scene = {
   opening(view: MovementView, told: Told): Movement;
   /** The open book shuts, and stands closed in `view.frame` again. */
   closing(view: MovementView, told: Told): Movement;
+  /**
+   * The closed book gives way to a new one: its gold rises and it stands blank (rising.ts).
+   * Told each moment, and at the end, when the canvas is back in `frame`. Null where the closed
+   * book has not been drawn.
+   */
+  renewal(leaving: Leaving, told: { moment(moment: Rising): void; done(): void }): Renewal | null;
+  /** Gets what the new book's movement draws built, ahead of it. */
+  readyRenewal(): Promise<void>;
   /** Draws the open book at rest. */
   show(view: View): void;
   /** Hands pictures to the graphics card ahead of a turn. */
@@ -98,7 +123,7 @@ export async function createScene(onLost: () => void): Promise<Scene> {
   await breathe();
   const closed = await closedStage(renderer, skin);
 
-  let mode: "closed" | "open" | null = null;
+  let mode: "closed" | "open" | "renewing" | null = null;
   let opened: ReturnType<typeof openBook> | null = null;
   let frame: HTMLElement | null = null;
   let still: HTMLCanvasElement | null = null;
@@ -273,6 +298,110 @@ export async function createScene(onLost: () => void): Promise<Scene> {
     redraw();
   };
 
+  // ——— A new book: the gold rises ———
+
+  let renewal: ReturnType<typeof createRenewal> | null = null;
+  const renews = () => (renewal ??= createRenewal());
+  let rising: {
+    score: ReturnType<typeof risingScore>;
+    time: number;
+    from: { x: number; y: number };
+    frame: HTMLElement;
+    told: { moment(moment: Rising): void; done(): void };
+  } | null = null;
+
+  /** Its programs, built ahead: the movement's first frame waits for nothing. */
+  const readyRenewal = async () => {
+    const made = renews();
+    for (const mesh of made.meshes) {
+      if (gone || mode !== "closed" || !drawable) return;
+      await renderer.compileAsync(mesh, closed.camera, closed.stage);
+      await breathe();
+    }
+  };
+
+  const paint = () => {
+    const { score, time, from, told } = rising!;
+    const moment = score.at(time);
+    closed.rise(moment, from);
+    renewal!.pose(time);
+    draw();
+    told.moment(moment);
+  };
+
+  /** The new book stands where the old one did, and the canvas is back in its frame. */
+  const risen = () => {
+    const ended = rising;
+    if (!ended) return;
+    ended.time = ended.score.total;
+    paint();
+    rising = null;
+    stop();
+    rest();
+    closed.stage.remove(...renewal!.meshes);
+    closed.unrise();
+    aim(closed.camera, closedFraming(framing()));
+    void stand(ended.frame).then(() => {
+      // The copy left over the window as the canvas went back.
+      still?.remove();
+      still = null;
+      judge(times, timed);
+      ended.told.done();
+    });
+  };
+
+  const rise = (now: number) => {
+    request = 0;
+    if (!rising) return;
+    const elapsed = last ? now - last : 0;
+    if (elapsed) times[timed++ % times.length] = elapsed;
+    last = now;
+    // A slow device keeps the movement's length and loses frames; a long stall is not gone
+    // over, so that the whole of it is seen.
+    rising.time += Math.min(100, elapsed || 16);
+    if (rising.time >= rising.score.total) return risen();
+    paint();
+    request = requestAnimationFrame(rise);
+  };
+  // Put aside and come back to, it goes on from where it was.
+  const aside = () => void (rising && (last = 0));
+  document.addEventListener("visibilitychange", aside);
+
+  const renew = ({ host, frame: from_, sheet }: Leaving, told: NonNullable<typeof rising>["told"]): Renewal | null => {
+    if (!drawable || mode !== "closed" || playing || rising) return null;
+    stop();
+    const from = closed.tilted();
+    closed.still();
+    sized.disconnect();
+    const box = from_.getBoundingClientRect();
+    place(host);
+    mode = "renewing";
+    const viewport = { width: host.clientWidth, height: host.clientHeight };
+    const ratio = ratioAt(step, window.devicePixelRatio);
+    smoothFor(renderer, ratio);
+    renderer.setSize(Math.round(viewport.width * ratio), Math.round(viewport.height * ratio), false);
+    const wide = spread(closedFraming(framing()), box, viewport, framing());
+    aim(closed.camera, wide);
+    const score = risingScore(durationOf(token("--duration-new-book")), easeOf(token("--ease-clasp")));
+    const made = renews();
+    made.theme();
+    closed.dress(sheet);
+    renderer.initTexture(closed.textures()[0]);
+    made.set(sheet, wide, score, from);
+    closed.stage.add(...made.meshes);
+    rising = { score, time: 0, from, frame: from_, told };
+    const own = rising;
+    last = 0;
+    timed = 0;
+    paint();
+    request = requestAnimationFrame(rise);
+    return {
+      finish() {
+        if (rising === own) risen();
+      },
+    };
+  };
+
   // ——— The closed book ———
 
   /** The drawing buffer for the frame's size, at so many device pixels to one of the page's. */
@@ -372,6 +501,10 @@ export async function createScene(onLost: () => void): Promise<Scene> {
 
     ready,
 
+    renewal: renew,
+
+    readyRenewal,
+
     opening: (view, told) => begin("open", view, told),
 
     closing: (view, told) => begin("close", view, told),
@@ -423,18 +556,23 @@ export async function createScene(onLost: () => void): Promise<Scene> {
       closed.theme();
       opened?.theme();
       movement?.theme();
+      renewal?.theme();
       if (playing) render();
+      else if (rising) paint();
       else if (!request) redraw();
     },
 
     dispose() {
       gone = true;
       playing = null;
+      rising = null;
+      document.removeEventListener("visibilitychange", aside);
       stop();
       sized.disconnect();
       rest();
       unlisten();
       movement?.dispose();
+      renewal?.dispose();
       closed.dispose();
       opened?.dispose();
       skin.dispose();

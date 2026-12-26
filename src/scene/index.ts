@@ -5,7 +5,7 @@
 import type { Scene } from "./engine";
 
 export { toward } from "./motion";
-export type { Lifted, Moment, Movement, MovementView, Scene, SheetSpec, Sides, Told, TurnHandle, View, Way } from "./engine";
+export type { Leaving, Lifted, Moment, Movement, MovementView, Renewal, Rising, Scene, SheetSpec, Sides, Told, TurnHandle, View, Way } from "./engine";
 
 /** The book's one scene, closed and open. `onLost` is told when the graphics are taken away. */
 export async function createScene(onLost: () => void): Promise<Scene> {

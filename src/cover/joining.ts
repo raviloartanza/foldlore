@@ -22,7 +22,7 @@ import {
   type Line,
 } from "@/book/constellation";
 import { encodeFigure, paintGold } from "./first-paint";
-import { drawGold, drawWave } from "./gold";
+import { drawGold, drawLeaving, drawWave } from "./gold";
 
 /** What is said of the figure after each change. */
 export type Joining = {
@@ -658,6 +658,13 @@ export function createCover(
     gold(title: string) {
       const sheet = document.createElement("canvas");
       drawGold(sheet, gilt, title, family(), fineness());
+      return sheet;
+    },
+
+    /** The sheet for a new book's movement: what the cover holds, about to leave it (gold.ts). */
+    leaving(title: string) {
+      const sheet = document.createElement("canvas");
+      drawLeaving(sheet, gilt, title, family(), fineness());
       return sheet;
     },
 

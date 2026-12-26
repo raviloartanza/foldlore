@@ -30,6 +30,7 @@ import { leather, type Skin } from "./leather";
 import { brass, engraved, gilt, shade } from "./metals";
 import { createFollower, sway, tiltFor, type Toward } from "./motion";
 import type { Moment } from "./opening";
+import { PIVOT, stance, stanceAt, type Rising } from "./rising";
 import { colourOf } from "./tokens";
 import { aim, closedFraming, framing } from "./framing";
 import { BOOK } from "./view";
@@ -122,9 +123,11 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   let waved = waveTexture(none);
   const wave = { map: texture(waved), at: uniform(2) };
   const strap = uniform(1);
+  const release = { front: uniform(-1), blank: uniform(0) };
   const fore = BOOK.width;
   const half = BOOK.height / 2;
-  const gilded = leather(colourOf, skin, { fore, half }, { sheet: gold, spine: SPINE_MIDDLE, bands: BANDS, clasp: UNDER_CLASP, strap, wave });
+  const tooled = { sheet: gold, spine: SPINE_MIDDLE, bands: BANDS, clasp: UNDER_CLASP, strap, wave, release };
+  const gilded = leather(colourOf, skin, { fore, half }, tooled);
   // Turned in over the head band, where little light reaches.
   const cap = leather(colourOf, skin, { fore, half });
   cap.aoNode = float(0.85);
@@ -148,10 +151,9 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   const book = made.value;
 
   // The book turns about its own middle.
-  const pivot = [BOOK.width / 2, 0, -BOOK.thickness / 2] as const;
-  book.group.position.set(-pivot[0], -pivot[1], -pivot[2]);
+  book.group.position.set(-PIVOT[0], -PIVOT[1], -PIVOT[2]);
   const held = new Stage();
-  held.position.set(...pivot);
+  held.position.set(...PIVOT);
   held.add(book.group);
   stage.add(held);
 
@@ -286,6 +288,18 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
   };
 
   const movable = [key, lamp];
+  /** Written anew in every frame of the new book's movement. */
+  const stood = stance();
+
+  /** Put straight at once: nothing of a movement is left. */
+  const still = () => {
+    swaying = null;
+    tilting = false;
+    turn.put(0, 0);
+    glow.put(0, 0);
+    lit.put(0, 0);
+    pose();
+  };
 
   return {
     stage,
@@ -305,6 +319,49 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
 
     /** Every texture the book is drawn with that may be new since the last frame. */
     textures: () => [sheet, waved],
+
+    /** The tilt the book holds now. */
+    tilted: () => ({ x: held.rotation.x, y: held.rotation.y }),
+
+    /**
+     * The book at a moment of the new book's movement (rising.ts), `from` the tilt it had as
+     * that began: risen, its clasp fallen, the gold come loose as far as the front has gone,
+     * and a warm light going with it.
+     */
+    rise(moment: Rising, from: { x: number; y: number }) {
+      const { x, y, up, near } = stanceAt(moment, from, stood);
+      held.rotation.set(x, y, 0);
+      held.position.set(PIVOT[0], PIVOT[1] + up, PIVOT[2] + near);
+      fall(moment.clasp, 0);
+      strap.value = strapShade(moment.clasp);
+      release.front.value = moment.front;
+      release.blank.value = moment.blank;
+      lamp.color.copy(molten);
+      lamp.distance = 1.3;
+      lamp.position.set(BOOK.width * 0.4, (0.5 - Math.max(0, moment.front)) * BOOK.height, 0.32 + near);
+      lamp.intensity = WAVE_LAMP * moment.glow;
+      // The book stands off the sheet by day: its shadow spreads and pales.
+      shaded.value = 1 - 0.35 * moment.rise;
+      under.scale.setScalar(1 + 0.05 * moment.rise);
+      lamp.updateMatrixWorld();
+    },
+
+    /**
+     * Back where it lay, its clasp locked. The gold that left stays gone until another sheet is
+     * laid on it (`dress`).
+     */
+    unrise() {
+      held.position.set(...PIVOT);
+      fall(0, 0);
+      strap.value = 1;
+      lamp.color.copy(pointed);
+      lamp.distance = 0;
+      lamp.position.set(BOOK.width / 2, 0, 0.55);
+      shaded.value = 1;
+      under.scale.setScalar(1);
+      still();
+      lamp.updateMatrixWorld();
+    },
 
     /** The book goes into the open book's stage, its pose as it was left. */
     lift(into: Stage) {
@@ -405,6 +462,8 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       gold.value = next;
       sheet.dispose();
       sheet = next;
+      release.front.value = -1;
+      release.blank.value = 0;
     },
 
     theme: () => theme(),
@@ -476,15 +535,7 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       return swaying !== null || !turn.resting || !glow.resting || !lit.resting;
     },
 
-    /** Put straight at once: nothing of a movement is left. */
-    still() {
-      swaying = null;
-      tilting = false;
-      turn.put(0, 0);
-      glow.put(0, 0);
-      lit.put(0, 0);
-      pose();
-    },
+    still,
 
     get tilting() {
       return tilting;
