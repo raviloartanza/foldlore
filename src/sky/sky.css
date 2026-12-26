@@ -24,7 +24,7 @@
     --sky-mist-deep: color-mix(in oklab, var(--color-dusk) 14%, transparent);
     --sky-mist: color-mix(in oklab, var(--color-silver) 16%, transparent);
     --sky-stipple: color-mix(in oklab, var(--color-silver) 44%, transparent);
-    --sky-mist-edge: color-mix(in oklab, var(--color-silver) 22%, transparent);
+    --sky-mist-edge: color-mix(in oklab, var(--color-silver) 16%, transparent);
     --sky-fall: var(--color-white);
     --sky-cloud: transparent;
 

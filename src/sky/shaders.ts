@@ -195,12 +195,11 @@ void main() {
 export const MIST = {
   vertex: COVER,
   fragment: `${HEAD}${NOISE}
-uniform vec2 u_small, u_res, u_origin, u_shift, u_turn, u_centre;
+uniform vec2 u_small, u_res, u_origin, u_shift, u_centre;
 uniform float u_scale, u_ratio, u_time, u_flow, u_radius, u_width, u_coarse;
 uniform vec4 u_cloud[2]; // middle and reach, px
 uniform bool u_day;
 out vec4 color;
-const vec2 POLE = vec2(${POLE[0].toFixed(1)}, ${POLE[1].toFixed(1)});
 
 float shadow(vec4 cloud, vec2 px, vec2 warp) {
   float d = length((px - cloud.xy) / cloud.zw + warp);
@@ -214,13 +213,11 @@ void main() {
     vec2 at = px / (u_ratio * 260.0) - vec2(u_time * 0.07, 0.0);
     vec2 warp = (noise(at).xy - 0.5) * 0.9 + (noise(at * 2.7 + u_time * 0.011).zw - 0.5) * 0.4;
     float d = max(shadow(u_cloud[0], px, warp), shadow(u_cloud[1], px, warp));
-    color = vec4(d, 0.0, 0.0, 1.0);
+    color = vec4(d, 1.0, 0.0, 1.0);
     return;
   }
-  // The place on the chart, unturned.
-  vec2 q = (px - u_origin - u_shift) / u_scale - POLE;
-  q = vec2(u_turn.x * q.x + u_turn.y * q.y, -u_turn.y * q.x + u_turn.x * q.y) + POLE;
-  vec2 v = q - u_centre;
+  // The place on the chart as it lies unturned: the band stays where the window sees it.
+  vec2 v = (px - u_origin - u_shift) / u_scale - u_centre;
   // What flows along the band is the same circle turned, so it has no seam.
   float a = u_flow * u_time;
   vec2 s = vec2(cos(a) * v.x - sin(a) * v.y, sin(a) * v.x + cos(a) * v.y) / u_coarse;
@@ -241,18 +238,20 @@ void main() {
     + noise(way * (along * 2.3 + n * 3.4) + ragged * 1.4 - t * 0.013).y * 0.38;
   float thick = noise(w / 280.0 + t * 0.012).x * 0.6 + noise(w / 110.0 - t * 0.018).y * 0.4;
   float grain = noise(w / 34.0 + vec2(t * 0.04, -t * 0.028)).z;
-  // A body without a break, its edge torn, and within it thick and thin.
-  float edge = n + (streak - 0.5) * 1.15 + (grain - 0.5) * 0.22;
-  float body = smoothstep(1.35, 0.15, abs(edge));
-  float d = body * (0.3 + 0.5 * smoothstep(0.3, 0.75, thick) + 0.42 * smoothstep(0.42, 0.78, streak))
-    * (0.86 + 0.28 * grain);
+  // A body without a break between two torn sides, and within it thick and thin.
+  float torn = n + (noise(w / 260.0 + 37.0 + t * 0.008).z - 0.5) * 0.9;
+  float body = smoothstep(1.3, 0.35, abs(torn + (streak - 0.5) * 0.7 + (grain - 0.5) * 0.22));
+  float d = body * (0.48 + 0.4 * smoothstep(0.3, 0.75, thick) + 0.34 * smoothstep(0.42, 0.78, streak))
+    * (0.9 + 0.2 * grain);
   // Knots where it is thickest.
   d += 0.45 * body * smoothstep(0.62, 0.9, noise(w / 75.0 + 19.0 - t * 0.02).w) * smoothstep(0.45, 0.7, thick);
   // The dark lane that splits it along part of its way.
   float lane = abs(n + 0.05 - 0.9 * (noise(w / 310.0 + 57.0).x - 0.5) - 0.3 * (streak - 0.5));
   float split = smoothstep(0.36, 0.6, noise(way * (u_radius / 1500.0) + vec2(5.0, 29.0)).y);
   d *= 1.0 - 0.85 * split * smoothstep(0.34 + 0.2 * (grain - 0.5), 0.02, lane);
-  color = vec4(clamp(d, 0.0, 1.0), 0.0, 0.0, 1.0);
+  // Where the engraver's line runs: along each of the two sides. Halved.
+  float rim = abs(torn + (streak - 0.5) * 0.25);
+  color = vec4(clamp(d, 0.0, 1.0), clamp(rim * 0.5, 0.0, 1.0), 0.0, 1.0);
 }`,
 };
 
@@ -266,11 +265,12 @@ uniform float u_ratio;
 uniform vec4 u_deep, u_high, u_edge; // the colours at its thinnest and thickest, and its outline
 out vec4 color;
 void main() {
-  float d = texture(u_mist, gl_FragCoord.xy / u_res).r;
+  vec2 found = texture(u_mist, gl_FragCoord.xy / u_res).rg;
+  float d = found.r;
   vec4 tone = mix(u_deep, u_high, smoothstep(0.45, 1.0, d));
   vec4 laid = tone * d;
-  // The outline an engraver dots round it, where the mist begins.
-  float off = abs(d - 0.16) / max(fwidth(d), 1e-5);
+  // The outline an engraver dots along its two sides.
+  float off = abs(found.g - 0.58) / max(fwidth(found.g), 1e-5);
   vec2 cell = gl_FragCoord.xy / (4.0 * u_ratio);
   float dot_ = smoothstep(0.46, 0.26, length(fract(cell + vec2(0.0, 0.5) * floor(cell.x)) - 0.5));
   laid += u_edge * clamp(1.6 * u_ratio - off, 0.0, 1.0) * dot_ * (1.0 - laid.a);
@@ -283,19 +283,17 @@ void main() {
 export const STIPPLE = {
   vertex: `${HEAD}
 uniform sampler2D u_mist;
-uniform vec2 u_res, u_origin, u_shift, u_turn, u_centre;
+uniform vec2 u_res, u_origin, u_shift, u_centre;
 uniform float u_scale, u_ratio, u_time, u_flow, u_radius, u_width;
 uniform vec2 u_arc; // the stretch of the band the window can see: where it starts, how long
 uniform vec4 u_color;
 layout(location = 0) in vec3 a_at; // how far round, how far across, seed
 out vec4 v_color;
 out float v_size;
-const vec2 POLE = vec2(${POLE[0].toFixed(1)}, ${POLE[1].toFixed(1)});
 void main() {
   // All the stars stand on the stretch that can be seen: one that leaves it comes in again.
   float a = u_arc.x + mod(a_at.x / 6.2831853 * u_arc.y - u_flow * u_time - u_arc.x, u_arc.y);
-  vec2 q = u_centre + vec2(cos(a), sin(a)) * (u_radius + a_at.y * u_width * 2.0) - POLE;
-  q = POLE + vec2(u_turn.x * q.x - u_turn.y * q.y, u_turn.y * q.x + u_turn.x * q.y);
+  vec2 q = u_centre + vec2(cos(a), sin(a)) * (u_radius + a_at.y * u_width * 2.0);
   vec2 px = u_origin + u_shift + u_scale * q;
   vec2 clip = vec2(px.x / u_res.x * 2.0 - 1.0, 1.0 - px.y / u_res.y * 2.0);
   float d = textureLod(u_mist, clip * 0.5 + 0.5, 0.0).r;

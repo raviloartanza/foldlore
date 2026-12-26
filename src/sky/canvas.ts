@@ -5,7 +5,7 @@
  * same moment can be drawn again. Fetched after the first paint.
  */
 import { CHART_BOX } from "./chart-box";
-import { discOf, INKS, POLE, readChart } from "./disc";
+import { discOf, INKS, readChart } from "./disc";
 import { DOT, grain, pack, STARS, stipple, STROKE, type Packed } from "./pack";
 import { CUT_STARS, DOTS, FALL, LAY, MIST, STIPPLE, STROKES } from "./shaders";
 import type { Frame, SkyCanvas, Told } from "./sky";
@@ -14,7 +14,13 @@ import { aFalling, angleOf, cloudsAt, falling, SHIFT, twoClouds } from "./time";
 /** The mist's band on the plate, chart units: a great circle that passes by the pole, and its
     half breadth. On a wide window it crosses from the lower left to the upper right, behind the
     book; on a tall one it runs below the book, where the sky is seen. */
-const BAND = { wide: { x: 2404, y: 3978 }, tall: { x: 2404, y: 4680 }, radius: 4778, width: 270 };
+const BAND = {
+  /** A point of its middle line, in the window's widths and heights, and by how much it rises. */
+  wide: { x: 0.5, y: 0.5, rise: 0.8 },
+  tall: { x: 0.5, y: 0.8, rise: 0.4 },
+  radius: 4778,
+  width: 270,
+};
 /** How fast the mist flows along itself, CSS px a second. */
 const FLOW = 14;
 /** The mist lies deeper than the lines: it shifts this far over the whole window, px. */
@@ -237,7 +243,8 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
   let height = 0;
   let ratio = 1;
   let scale = 0;
-  let middle: { x: number; y: number } = BAND.wide;
+  /** The middle of the circle the band lies on, in the chart's units. */
+  const middle = { x: 0, y: 0 };
   let originX = 0;
   let originY = 0;
   let stale = true;
@@ -269,9 +276,13 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     if (element.width !== across) element.width = across;
     if (element.height !== down) element.height = down;
     scale = chart.width / CHART_BOX.width;
-    middle = width < height ? BAND.tall : BAND.wide;
     originX = chart.left - from.left - CHART_BOX.left * scale;
     originY = chart.top - from.top - CHART_BOX.top * scale;
+    // The band rises to the right across the window, on a circle whose middle lies below it.
+    const band = width < height ? BAND.tall : BAND.wide;
+    const long = Math.hypot(width, band.rise * height);
+    middle.x = (band.x * width - originX) / scale + ((band.rise * height) / long) * BAND.radius;
+    middle.y = (band.y * height - originY) / scale + (width / long) * BAND.radius;
 
     const smallAcross = Math.ceil(across / STEPS[level].small);
     const smallDown = Math.ceil(down / STEPS[level].small);
@@ -315,8 +326,6 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
     gl.uniform2f(of.at.u_res, element.width, element.height);
     gl.uniform2f(of.at.u_origin, originX * ratio, originY * ratio);
     gl.uniform2f(of.at.u_shift, -frame.x * MIST_SHIFT * ratio, -frame.y * MIST_SHIFT * ratio);
-    // It turns with the far depth of the plate.
-    gl.uniform2f(of.at.u_turn, turns[0], turns[1]);
     gl.uniform2f(of.at.u_centre, middle.x, middle.y);
     gl.uniform1f(of.at.u_scale, scale * ratio);
     gl.uniform1f(of.at.u_ratio, ratio);
@@ -386,11 +395,9 @@ export async function makeCanvas(host: HTMLElement, told: Told): Promise<SkyCanv
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (!day) {
         band(made.stipple, frame);
-        // The window's middle as the band's centre sees it, on the plate unturned.
-        const x = (width / 2 - originX) / scale - POLE[0];
-        const y = (height / 2 - originY) / scale - POLE[1];
-        const across = turns[0] * x + turns[1] * y + POLE[0] - middle.x;
-        const down = -turns[1] * x + turns[0] * y + POLE[1] - middle.y;
+        // The window's middle as the middle of the band's circle sees it.
+        const across = (width / 2 - originX) / scale - middle.x;
+        const down = (height / 2 - originY) / scale - middle.y;
         const long = Math.min(2 * Math.PI, (Math.hypot(width, height) / scale + 4 * BAND.width) / BAND.radius);
         gl.uniform2f(made.stipple.at.u_arc, Math.atan2(down, across) - long / 2, long);
         gl.uniform4f(made.stipple.at.u_color, tone[8], tone[9], tone[10], tone[11]);
