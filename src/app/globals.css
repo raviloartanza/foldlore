@@ -26,13 +26,19 @@
   .closed-stage {
     /* The frame round the book may reach past a narrow window: nothing is scrolled for it. */
     overflow-x: clip;
-    --book-w: min(calc(var(--height-share) * var(--cover-ratio) * 100dvh), calc(100vw - 2rem));
+    /* On a window too low for it, the book gives way to what stands below it. */
+    --book-w: min(
+      calc(var(--height-share) * var(--cover-ratio) * 100dvh),
+      calc((100dvh - 12rem) * var(--cover-ratio)),
+      calc(100vw - 2rem)
+    );
     --book-h: calc(var(--book-w) / var(--cover-ratio));
     --book-y: 50dvh;
     position: relative;
     isolation: isolate;
     display: grid;
-    grid-template-rows: minmax(4rem, 1fr) auto minmax(4rem, 1fr);
+    /* The book in the middle; raised where the words below it need more than their half. */
+    grid-template-rows: minmax(4rem, 1fr) auto minmax(calc((100dvh - var(--book-h)) / 2), max-content);
     justify-items: center;
     min-height: 100dvh;
     background: var(--color-surface);
@@ -126,7 +132,7 @@
     justify-items: center;
     align-self: start;
     margin-top: calc(1rem + var(--book-w) * 0.045);
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   }
 
   .book-words > .title-field {
@@ -780,8 +786,9 @@
     margin-top: 1.5rem;
   }
 
-  /* What a new book leaves joinable comes back softly. */
-  .closed-stage[data-renewed] > .joining {
+  /* What a new book leaves joinable comes back softly: the line, and the unlit stars. */
+  .closed-stage[data-renewed]:not([data-renewing]) > .joining,
+  .closed-stage[data-renewed]:not([data-renewing]) .cover-pressed {
     animation: fade-in var(--duration-panel-open) linear;
   }
 
@@ -801,7 +808,8 @@
     .notice,
     .dialog,
     .dialog::backdrop,
-    .closed-stage[data-renewed] > .joining {
+    .closed-stage[data-renewed] > .joining,
+    .closed-stage[data-renewed] .cover-pressed {
       animation-duration: var(--duration-reduced);
     }
 
