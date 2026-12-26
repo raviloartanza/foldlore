@@ -228,29 +228,32 @@ void main() {
   vec2 way = v / max(round_, 1.0);
   way = vec2(cos(a) * way.x - sin(a) * way.y, sin(a) * way.x + cos(a) * way.y);
   // Broad here and narrow there.
-  float width = u_width * (0.55 + 0.9 * noise(way * (u_radius / 1100.0) + vec2(11.0, 3.0)).x);
-  float n = (round_ - u_radius + (length(w) - length(s)) * u_coarse) / width;
+  float width = u_width * (0.72 + 0.6 * noise(way * (u_radius / 1100.0) + vec2(11.0, 3.0)).x);
+  // It wanders by less than half its width, so that no stretch of noise cuts it in two.
+  float n = (round_ - u_radius + (length(w) - length(s)) * u_coarse * 0.45) / width;
   // What is drawn along the band, long one way and short the other: a circle in the noise
   // for the way round it, its radius for the way across. No seam.
-  float along = u_radius / (u_coarse * 330.0);
+  float along = u_radius / (u_coarse * 520.0);
   vec2 ragged = vec2(noise(w / 120.0 + 3.0).x, noise(w / 120.0 + 71.0).y) - 0.5;
-  float streak = noise(way * (along + n * 1.3) + ragged * 0.9 + t * 0.009).x * 0.62
-    + noise(way * (along * 2.3 + n * 3.4) + ragged * 1.4 - t * 0.013).y * 0.38;
+  float streak = noise(way * (along + n * 2.1) + ragged * 0.7 + t * 0.009).x * 0.62
+    + noise(way * (along * 2.3 + n * 5.2) + ragged * 1.1 - t * 0.013).y * 0.38;
   float thick = noise(w / 280.0 + t * 0.012).x * 0.6 + noise(w / 110.0 - t * 0.018).y * 0.4;
   float grain = noise(w / 34.0 + vec2(t * 0.04, -t * 0.028)).z;
   // A body without a break between two torn sides, and within it thick and thin.
-  float torn = n + (noise(w / 260.0 + 37.0 + t * 0.008).z - 0.5) * 0.9;
+  float torn = n + (noise(w / 260.0 + 37.0 + t * 0.008).z - 0.5) * 0.5;
   float body = smoothstep(1.3, 0.35, abs(torn + (streak - 0.5) * 0.7 + (grain - 0.5) * 0.22));
-  float d = body * (0.48 + 0.4 * smoothstep(0.3, 0.75, thick) + 0.34 * smoothstep(0.42, 0.78, streak))
+  float d = body * (0.46 + 0.24 * smoothstep(0.3, 0.75, thick) + 0.56 * smoothstep(0.38, 0.76, streak))
     * (0.9 + 0.2 * grain);
   // Knots where it is thickest.
-  d += 0.45 * body * smoothstep(0.62, 0.9, noise(w / 75.0 + 19.0 - t * 0.02).w) * smoothstep(0.45, 0.7, thick);
+  d += 0.25 * body * smoothstep(0.62, 0.9, noise(w / 75.0 + 19.0 - t * 0.02).w) * smoothstep(0.45, 0.7, thick);
+  // Where the engraver's line runs: along each of the two sides.
+  float rim = abs(torn + (streak - 0.5) * 0.25);
+  // A pale wash right out to that line: one body between its two sides.
+  d = max(d, (0.46 + 0.16 * streak) * smoothstep(1.1, 0.8, rim));
   // The dark lane that splits it along part of its way.
   float lane = abs(n + 0.05 - 0.9 * (noise(w / 310.0 + 57.0).x - 0.5) - 0.3 * (streak - 0.5));
   float split = smoothstep(0.36, 0.6, noise(way * (u_radius / 1500.0) + vec2(5.0, 29.0)).y);
   d *= 1.0 - 0.85 * split * smoothstep(0.34 + 0.2 * (grain - 0.5), 0.02, lane);
-  // Where the engraver's line runs: along each of the two sides. Halved.
-  float rim = abs(torn + (streak - 0.5) * 0.25);
   color = vec4(clamp(d, 0.0, 1.0), clamp(rim * 0.5, 0.0, 1.0), 0.0, 1.0);
 }`,
 };
@@ -267,10 +270,10 @@ out vec4 color;
 void main() {
   vec2 found = texture(u_mist, gl_FragCoord.xy / u_res).rg;
   float d = found.r;
-  vec4 tone = mix(u_deep, u_high, smoothstep(0.45, 1.0, d));
+  vec4 tone = mix(u_deep, u_high, smoothstep(0.12, 0.92, d));
   vec4 laid = tone * d;
   // The outline an engraver dots along its two sides.
-  float off = abs(found.g - 0.58) / max(fwidth(found.g), 1e-5);
+  float off = abs(found.g - 0.5) / max(fwidth(found.g), 1e-5);
   vec2 cell = gl_FragCoord.xy / (4.0 * u_ratio);
   float dot_ = smoothstep(0.46, 0.26, length(fract(cell + vec2(0.0, 0.5) * floor(cell.x)) - 0.5));
   laid += u_edge * clamp(1.6 * u_ratio - off, 0.0, 1.0) * dot_ * (1.0 - laid.a);
