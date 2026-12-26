@@ -66,10 +66,10 @@ const PARTS = {
   front: [0.12, 0.67],
   glow: [0.12, 0.3],
   dim: [0.56, 0.7],
-  down: [0.62, 0.86],
-  blank: [0.64, 0.85],
+  down: [0.62, 0.84],
+  blank: [0.64, 0.84],
   stars: [0.72, 0.975],
-  lock: [0.82, 0.975],
+  lock: [0.82, 0.95],
 } as const;
 
 export type RisingScore = ReturnType<typeof risingScore>;
@@ -190,13 +190,15 @@ export type RisingPose = FleckPose & { glint: number };
 export const risingPose = (): RisingPose => ({ x: 0, y: 0, z: 0, ax: 0, ay: 0, az: 1, angle: 0, scale: 0, glint: 0 });
 
 /** How long one is in the air, in milliseconds: the least and the most. */
-const LIFE = [520, 820];
+const LIFE = [620, 940];
 /** Where on its way it becomes a point of light, and where it begins to go out. */
 const GLINTS = 0.62;
 const GOES = 0.8;
 /** How far to either side of the book's middle they end at the most, and how little above where they lay. */
 const REACH = 1.5;
 const RISES = 0.16;
+/** How many cross over to the stream on the other side. */
+const CROSSES = 0.18;
 
 export function createRisingFlecks(spots: readonly Spot[], sky: Sky, score: RisingScore, from: { x: number; y: number }, seed = 11) {
   const random = seeded(seed);
@@ -205,17 +207,26 @@ export function createRisingFlecks(spots: readonly Spot[], sky: Sky, score: Risi
   const middle = PIVOT[0];
   const left = Math.max(sky.left + 0.04, middle - REACH);
   const right = Math.min(sky.right - 0.04, middle + REACH);
+  const within = (x: number) => Math.min(right, Math.max(left, x));
+  const head = BOOK.height / 2;
 
   const flecks = spots.map((spot) => {
     const birth = score.reachedAt(releaseAt(spot.x, spot.y)) + between(0, 30);
     const start = boardAt(spot, stanceAt(score.at(birth), from, at));
     // Off the leather first, toward the eye and up.
     const lift = { x: start.x + between(-0.16, 0.16), y: start.y + between(0.08, 0.3), z: start.z + between(0.12, 0.5) };
-    // Then up into the sky: most of them on their own side of the book, some far across it.
-    const across = left + random() * (right - left);
+    // Then into one of two streams that run up past the head of the book, its own side's for
+    // the most part, so that the gold is seen to flow and not to scatter.
+    const side = (start.x < middle ? -1 : 1) * (random() < CROSSES ? -1 : 1);
+    const stream = {
+      x: within(middle + side * (BOOK.width * 0.42 + between(-0.1, 0.12))),
+      y: Math.max(start.y + RISES, head + between(-0.12, 0.12)),
+      z: between(0.1, 0.34),
+    };
+    // Where the stream opens into the sky, past the book's head.
     const end = {
-      x: start.x + (across - start.x) * between(0.35, 1),
-      y: Math.max(start.y + RISES, between(BOOK.height / 2 - 0.42, sky.top + 0.04)),
+      x: within(middle + side * between(BOOK.width * 0.35, REACH)),
+      y: Math.max(stream.y, between(head + 0.03, sky.top - 0.02)),
       z: between(-0.35, 0.2),
     };
     const turn = between(0, Math.PI * 2);
@@ -226,6 +237,7 @@ export function createRisingFlecks(spots: readonly Spot[], sky: Sky, score: Risi
       life: Math.min(between(LIFE[0], LIFE[1]), score.total - 20 - birth),
       start,
       lift,
+      stream,
       end,
       // About an axis that lies mostly in the cover's face, so that it lies flat and then turns over.
       ax: Math.cos(turn) * Math.cos(rise),
@@ -233,7 +245,7 @@ export function createRisingFlecks(spots: readonly Spot[], sky: Sky, score: Risi
       az: Math.sin(rise),
       spin: between(6, 15) * (random() < 0.5 ? -1 : 1),
       phase: between(0, Math.PI * 2),
-      size: 0.55 + 0.95 * size * size,
+      size: 0.75 + 1.1 * size * size,
     };
   });
 
@@ -247,11 +259,12 @@ export function createRisingFlecks(spots: readonly Spot[], sky: Sky, score: Risi
       const share = age / fleck.life;
       // Slow to leave the leather, then drawn up, and slowing as it arrives.
       const way = soft(share);
-      const [a, b, c] = [(1 - way) * (1 - way), 2 * (1 - way) * way, way * way];
+      const rest = 1 - way;
+      const [a, b, c, d] = [rest * rest * rest, 3 * rest * rest * way, 3 * rest * way * way, way * way * way];
       const swirl = Math.sin(share * 8 + fleck.phase) * 0.14 * share * share * (1 - share);
-      out.x = a * fleck.start.x + b * fleck.lift.x + c * fleck.end.x + swirl;
-      out.y = a * fleck.start.y + b * fleck.lift.y + c * fleck.end.y;
-      out.z = a * fleck.start.z + b * fleck.lift.z + c * fleck.end.z;
+      out.x = a * fleck.start.x + b * fleck.lift.x + c * fleck.stream.x + d * fleck.end.x + swirl;
+      out.y = a * fleck.start.y + b * fleck.lift.y + c * fleck.stream.y + d * fleck.end.y;
+      out.z = a * fleck.start.z + b * fleck.lift.z + c * fleck.stream.z + d * fleck.end.z;
       out.ax = fleck.ax;
       out.ay = fleck.ay;
       out.az = fleck.az;

@@ -243,7 +243,7 @@ export function leather(colour: Colour, skin: Skin, { fore, half }: Reach, toole
     // On the gold and the thread only: on the skin the lamp that follows the wave shines, and
     // a light of its own there would show the edge of the wave's map round every star.
     const headed = head.mul(drawn.r.add(waved.g.mul(0.35)).clamp(0, 1));
-    lit = { thread, blaze: headed.mul(headed).mul(0.75).add(loosening.mul(0.85)) };
+    lit = { thread, blaze: headed.mul(headed).mul(0.75).add(loosening.mul(0.5)) };
 
     // The stamp's walls: the slope of its depth, a few page units either way.
     const near = 2.2;

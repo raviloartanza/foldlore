@@ -36,8 +36,10 @@ const TORN = [
 ];
 /** How far its middle and its torn edge stand out of its plane: creased, not flat. */
 const CREASE = { middle: 0.0052, edge: 0.0024 };
+/** Of so many scraps one ends as a star: of more where many fly. */
+const STARS = { many: 5, few: 3 };
 /** A point of light: four rays, as long as this, and as thin at the waist. */
-const RAY = 0.05;
+const RAY = 0.038;
 const WAIST = 0.09;
 
 /** A fan of facets round a raised middle, each with its own face: flat to none of them. */
@@ -103,7 +105,7 @@ export function createRenewal() {
     tones.gold.value.copy(gold).multiplyScalar(dark ? 1.05 : 0.82).lerp(colourOf("brass"), dark ? 0 : 0.35);
     tones.flash.value.copy(gold).lerp(colourOf("white"), 0.55).multiplyScalar(dark ? 1.7 : 1.3);
     // On the ivory chart a star is a point of brass; on the night's plate, of light.
-    if (dark) star.value.copy(gold).lerp(colourOf("white"), 0.55).multiplyScalar(1.5);
+    if (dark) star.value.copy(gold).lerp(colourOf("white"), 0.3).multiplyScalar(1.5);
     else star.value.copy(colourOf("brass")).lerp(gold, 0.3);
   };
   theme();
@@ -151,8 +153,8 @@ export function createRenewal() {
         spot.set(pose.x, pose.y, pose.z);
         turned.setFromAxisAngle(axis.set(pose.ax, pose.ay, pose.az), pose.angle);
         scraps.setMatrixAt(i, placed.compose(spot, turned, sized.setScalar(pose.scale * (1 - 0.7 * pose.glint))));
-        // One in three ends as a star, which the rest are too many to be.
-        const shines = i % 3 ? 0 : pose.glint * pose.scale ** 0.3;
+        // Some end as stars, the large scraps as the brighter ones.
+        const shines = i % (count > 100 ? STARS.many : STARS.few) ? 0 : pose.glint * pose.scale ** 1.4;
         stars.setMatrixAt(i, shines ? placed.compose(spot, facing, sized.setScalar(RAY * shines)) : none);
       }
       for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;

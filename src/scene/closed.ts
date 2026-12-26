@@ -71,6 +71,8 @@ const OPEN_ROOM = 1.4;
 /** The light the wave takes with it, and the one that falls on the clasp after. */
 const WAVE_LAMP = 0.5;
 const CLASP_LAMP = 0.8;
+/** How much of its fall the clasp makes where it is only unlatched. */
+const UNLATCHED = 0.55;
 
 const between = (from: number, to: number, share: number) => from * (1 - share) + to * share;
 const eased = (share: number) => {
@@ -332,14 +334,17 @@ export async function closedStage(renderer: WebGPURenderer, skin: Skin) {
       const { x, y, up, near } = stanceAt(moment, from, stood);
       held.rotation.set(x, y, 0);
       held.position.set(PIVOT[0], PIVOT[1] + up, PIVOT[2] + near);
-      fall(moment.clasp, 0);
-      strap.value = strapShade(moment.clasp);
+      // Unlatched and standing off the fore-edge, not fallen as far as for an opening: the
+      // book is not to be opened.
+      fall(moment.clasp * UNLATCHED, 0);
+      strap.value = strapShade(moment.clasp * UNLATCHED);
       release.front.value = moment.front;
       release.blank.value = moment.blank;
       lamp.color.copy(molten);
       lamp.distance = 1.3;
-      lamp.position.set(BOOK.width * 0.4, (0.5 - Math.max(0, moment.front)) * BOOK.height, 0.32 + near);
-      lamp.intensity = WAVE_LAMP * moment.glow;
+      lamp.position.set(BOOK.width * 0.4, (0.5 - Math.max(0, moment.front)) * BOOK.height, 0.55 + near);
+      // Held further off than the wave's own, so that it warms the leather and makes no spot.
+      lamp.intensity = WAVE_LAMP * 1.2 * moment.glow;
       // The book stands off the sheet by day: its shadow spreads and pales.
       shaded.value = 1 - 0.35 * moment.rise;
       under.scale.setScalar(1 + 0.05 * moment.rise);

@@ -24,9 +24,9 @@ describe("gold that rises, as one timeline", () => {
     expect(at(330).clasp).toBe(1);
     expect(at(330).front).toBeLessThan(0.2);
     expect(at(560).rise).toBe(1);
-    expect(at(1640).clasp).toBe(1);
-    expect(at(1730).rise).toBe(0);
-    expect(at(1960).clasp).toBe(0);
+    expect(at(1630).clasp).toBe(1);
+    expect(at(1690).rise).toBe(0);
+    expect(at(1910).clasp).toBe(0);
   });
 
   it("lets the page stars go out with the last of the gold", () => {
@@ -98,7 +98,7 @@ describe("the flecks", () => {
       const there = boardAt(spots[i], stanceAt(at(first), { x: 0, y: 0 }));
       expect(pose.x).toBeCloseTo(there.x, 2);
       expect(pose.y).toBeCloseTo(there.y, 2);
-      expect(pose.angle).toBe(0);
+      expect(pose.angle).toBeCloseTo(0);
       expect(at(first).front).toBeGreaterThanOrEqual(releaseAt(spots[i].x, spots[i].y) - 0.001);
     }
   });
