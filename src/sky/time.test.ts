@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { angleOf, cloudsAt, fallAt, fallIn, SLOT, type Box } from "./time";
+import { aFalling, angleOf, cloudsAt, falling, fallIn, SLOT, type Box } from "./time";
 
 /** A laptop's sky with the closed book in it, what is written below, and the controls above. */
 const KEEP: Box[] = [
@@ -9,6 +9,13 @@ const KEEP: Box[] = [
   [1100, 12, 1428, 60],
   [1376, 836, 1420, 880],
 ];
+
+/** The falling star as it is at `time`, if one is in the air. */
+function fallAt(time: number, width: number, height: number, keep: Box[]) {
+  const fall = fallIn(Math.floor(time / SLOT), width, height, keep);
+  const out = aFalling();
+  return fall && falling(fall, time, out) ? out : null;
+}
 
 /** Whether the segment enters the box, told apart from fall's own way of telling. */
 function crosses(x0: number, y0: number, x1: number, y1: number, [l, t, r, b]: Box) {
@@ -92,9 +99,9 @@ describe("the sky as a function of time", () => {
     const { start } = fallIn(2, 1440, 900, KEEP)!;
     const early = fallAt(start + 0.15, 1440, 900, KEEP)!;
     const late = fallAt(start + 0.55, 1440, 900, KEEP)!;
-    expect(late.head[1]).toBeGreaterThan(early.head[1]);
-    expect(late.tail[1]).toBeLessThan(late.head[1]);
-    const length = Math.hypot(early.head[0] - early.tail[0], early.head[1] - early.tail[1]);
+    expect(late.headY).toBeGreaterThan(early.headY);
+    expect(late.tailY).toBeLessThan(late.headY);
+    const length = Math.hypot(early.headX - early.tailX, early.headY - early.tailY);
     expect(length).toBeLessThan(200);
     expect(fallAt(start + 0.699, 1440, 900, KEEP)!.strength).toBeLessThan(0.05);
     expect(fallAt(start + 0.3, 1440, 900, KEEP)!.strength).toBeGreaterThan(0.8);

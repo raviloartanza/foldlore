@@ -69,37 +69,44 @@ export function fallIn(slot: number, width: number, height: number, keep: readon
   return null;
 }
 
-export type Falling = { head: [number, number]; tail: [number, number]; strength: number };
+export type Falling = { headX: number; headY: number; tailX: number; tailY: number; strength: number };
 
-/** The falling star as it is at `time`, if one is in the air. */
-export function fallAt(time: number, width: number, height: number, keep: readonly Box[]): Falling | null {
-  const fall = fallIn(Math.floor(time / SLOT), width, height, keep);
-  if (!fall) return null;
+/** A falling star's place to be written into, so that a frame makes nothing new. */
+export const aFalling = (): Falling => ({ headX: 0, headY: 0, tailX: 0, tailY: 0, strength: 0 });
+
+/** Writes into `out` where the star of this way is at `time`; false when it is not in the air. */
+export function falling(fall: Fall, time: number, out: Falling) {
   const share = (time - fall.start) / FALLS;
-  if (share < 0 || share >= 1) return null;
-  const at = (u: number): [number, number] => [fall.x0 + (fall.x1 - fall.x0) * u, fall.y0 + (fall.y1 - fall.y0) * u];
-  return {
-    head: at(share),
-    tail: at(Math.max(0, share - TAIL)),
-    strength: Math.min(1, share / 0.15) * Math.min(1, (1 - share) / 0.45),
-  };
+  if (share < 0 || share >= 1) return false;
+  const tail = Math.max(0, share - TAIL);
+  out.headX = fall.x0 + (fall.x1 - fall.x0) * share;
+  out.headY = fall.y0 + (fall.y1 - fall.y0) * share;
+  out.tailX = fall.x0 + (fall.x1 - fall.x0) * tail;
+  out.tailY = fall.y0 + (fall.y1 - fall.y0) * tail;
+  out.strength = Math.min(1, share / 0.15) * Math.min(1, (1 - share) / 0.45);
+  return true;
 }
 
 export type Cloud = { x: number; y: number; rx: number; ry: number };
+
+/** The two shadows, to be written into. */
+export const twoClouds = (): Cloud[] => [0, 1].map(() => ({ x: 0, y: 0, rx: 0, ry: 0 }));
 
 /** How fast a shadow crosses, px a second. */
 const DRIFT = 20;
 
 /** The two shadows of clouds at `time`: each crosses, stays away a while, and comes again. */
-export function cloudsAt(time: number, width: number, height: number): Cloud[] {
+export function cloudsAt(time: number, width: number, height: number, out = twoClouds()): Cloud[] {
   const rx = Math.max(200, width * 0.34);
   const way = width + 2 * rx;
   const span = way * 1.5;
-  return [0, 1].map((cloud) => ({
+  for (let at = 0; at < 2; at++) {
+    const cloud = out[at];
     // The first is half way over as the page arrives.
-    x: ((time * DRIFT + way * 0.45 + (cloud * span) / 2) % span) - rx,
-    y: height * (cloud ? 0.72 : 0.28),
-    rx: rx * (cloud ? 0.8 : 1),
-    ry: rx * (cloud ? 0.5 : 0.62),
-  }));
+    cloud.x = ((time * DRIFT + way * 0.45 + (at * span) / 2) % span) - rx;
+    cloud.y = height * (at ? 0.72 : 0.28);
+    cloud.rx = rx * (at ? 0.8 : 1);
+    cloud.ry = rx * (at ? 0.5 : 0.62);
+  }
+  return out;
 }
