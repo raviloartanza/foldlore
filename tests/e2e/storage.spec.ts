@@ -100,7 +100,7 @@ test("what is still being typed is written as soon as the page is hidden", engin
   const box = (await emptyPage(page).boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.2);
   await page.keyboard.type("half a line");
-  // Read in the same turn: sooner than the pause after which it is written anyway.
+  // Read in the same turn: sooner than a write under way could end.
   const kept = await page.evaluate(
     () =>
       new Promise<string>((resolve, reject) => {
@@ -116,16 +116,15 @@ test("what is still being typed is written as soon as the page is hidden", engin
   expect(kept).toContain("half a line");
 });
 
-test("what is still being typed is kept when the page is left", engines, async ({ page, browserName }) => {
-  // WebKit drops what a page asks of its database while it is being left (the test above holds
-  // the application to asking): there the last moment's typing can be lost with a reload.
-  test.skip(browserName === "webkit");
+test("what was just typed is kept when the page is left", engines, async ({ page, browserName }) => {
   await page.goto("/");
   await open(page);
   const box = (await emptyPage(page).boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.2);
   await page.keyboard.type("half a line");
-  // At once: sooner than the pause after which it is written anyway.
+  // WebKit drops what is asked of the database while the page is being left, so there the last
+  // write has to have been asked before. It has: each change is written without a pause.
+  if (browserName === "webkit") await page.waitForTimeout(200);
   await page.reload();
   await open(page);
   await expect(page.getByRole("group", { name: "half a line" })).toBeVisible();
