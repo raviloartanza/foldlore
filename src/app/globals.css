@@ -97,16 +97,21 @@
     text-wrap: balance;
   }
 
-  /* A clearing in the chart for words that stand on it: an oval of the ground that dies away
-     towards the edges, so that it never reads as a panel. */
+  /* Words that stand on the chart itself are parted from it letter by letter, as a chart's
+     lettering is: no star that turns by can stand in one (DESIGN.md, Accessibility). The ground
+     is laid several times over, so that it is whole right round each stroke. It takes no room,
+     and never reads as a panel. */
   .closed-stage > .title-field,
-  .quiet-link {
-    --clearing: radial-gradient(
-      closest-side,
-      color-mix(in oklab, var(--color-surface) 86%, transparent) 68%,
-      color-mix(in oklab, var(--color-surface) 46%, transparent) 86%,
-      transparent
-    );
+  .quiet-row .quiet-link {
+    --lettering:
+      0 0 0.1em var(--color-surface), 0 0 0.1em var(--color-surface),
+      0 0 0.15em var(--color-surface), 0 0 0.15em var(--color-surface),
+      0 0 0.25em var(--color-surface), 0 0 0.25em var(--color-surface),
+      0 0 0.4em var(--color-surface), 0 0 0.6em var(--color-surface);
+  }
+
+  .closed-stage > .title-field {
+    text-shadow: var(--lettering);
   }
 
   .closed-stage > .title-field {
@@ -115,7 +120,6 @@
     align-self: start;
     width: min(28rem, 100vw - 2rem);
     margin-top: calc(1rem + var(--book-w) * 0.045);
-    background: var(--clearing);
   }
 
   /* Which of the two is there is known before the first paint (src/cover/first-paint.ts). */
@@ -250,12 +254,10 @@
   }
 
   @media (min-width: 48rem) {
-    /* It stands on the chart itself, with a clearing as a chart's lettering has: no star that
-       turns by can stand in a letter (DESIGN.md, Accessibility). */
-    .quiet-link {
-      /* Wide enough at both ends for the clearing to be whole under the first and last letter. */
-      padding-inline: 2.5rem;
-      background: var(--clearing);
+
+    /* On a phone it is in a menu, on the menu's own ground. */
+    .quiet-row .quiet-link {
+      text-shadow: var(--lettering);
     }
 
     .quiet-more {

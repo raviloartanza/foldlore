@@ -84,14 +84,16 @@ test.describe("the chart as it is drawn", () => {
     await clear();
   });
 
-  test("is cleared behind the words that stand on it, so that no star turns into a letter", async ({ page }, info) => {
+  test("is parted round each letter of the words that stand on it, so that no star turns into one", async ({ page }, info) => {
     test.skip(info.project.name === "phone", "the link is behind a button there");
     await page.goto("/");
     await open(page);
     await close(page);
     for (const words of [page.getByRole("link", { name: "Report a problem" }), titleField(page)]) {
       await expect(words).toBeVisible();
-      await expect(words).toHaveCSS("background-image", /radial-gradient/);
+      // Several layers of the ground: one alone lets a bright star through.
+      const layers = await words.evaluate((element) => getComputedStyle(element).textShadow.split("px,").length);
+      expect(layers).toBeGreaterThan(5);
     }
   });
 
