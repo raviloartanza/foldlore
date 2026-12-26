@@ -82,6 +82,9 @@ const TORN: [number, number][] = [
   [-0.008, -0.006],
 ];
 
+/** Where on its way over the first leaf is let go of, and by where it falls on its own. */
+const LETS_GO = { from: 0.35, to: 0.7 };
+
 /** `gilding` is how long the wave takes, in milliseconds. */
 export function createMovement(closed: ClosedStage, open: Lent, gilding: number) {
   const { stage, camera, binding, table, fibre, exact, lamp, key, pictureOf } = open;
@@ -185,14 +188,17 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
 
   /**
    * Bends a leaf as far over as `progress`: turned by its foot corner, as a hand turns it, or
-   * lifted by its whole edge, as the air takes it, the foot a little ahead.
+   * lifted by its whole edge, as the air takes it, the foot a little ahead. A leaf that is
+   * left to `falls` comes down through the air, bent and lagging at its free edge.
    */
-  const bend = (leaf: (typeof leaves)[number], progress: number, lifted = false) => {
+  const bend = (leaf: (typeof leaves)[number], progress: number, lifted = false, falls = false) => {
     if (leaf.bent === progress) return;
     leaf.bent = progress;
     pathAt(shape, 0, progress, corner);
     if (lifted) corner.y *= AHEAD;
-    leaf.mesh.bend(shape, foldFor(shape, 0, corner, fold));
+    // The hand lets go on the way over: the turn by the corner gives way to the fall.
+    const loose = falls ? Math.min(1, Math.max(0, (progress - LETS_GO.from) / (LETS_GO.to - LETS_GO.from))) : 0;
+    leaf.mesh.bend(shape, foldFor(shape, 0, corner, fold), progress, loose * loose * (3 - 2 * loose));
   };
 
   const show = (leaf: (typeof leaves)[number], visible: boolean) => {
@@ -279,7 +285,7 @@ export function createMovement(closed: ClosedStage, open: Lent, gilding: number)
       // One page: both lift and fall back.
       const two = layout.shown === 2;
       const landed = two && moment.turned >= 1;
-      bend(leaves[0], two ? moment.turned : moment.lift * 1.25, !two);
+      bend(leaves[0], two ? moment.turned : moment.lift * 1.25, !two, two);
       bend(leaves[1], two ? moment.lift : moment.lift * 0.7, true);
       show(leaves[0], opening && !landed && !arrived);
       show(leaves[1], opening && !arrived);
