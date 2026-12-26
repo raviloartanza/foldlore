@@ -104,7 +104,8 @@ export function cloudsAt(time: number, width: number, height: number, out = twoC
     const cloud = out[at];
     // The first is half way over as the page arrives.
     cloud.x = ((time * DRIFT + way * 0.45 + (at * span) / 2) % span) - rx;
-    cloud.y = height * (at ? 0.72 : 0.28);
+    // Held upright, the book takes the upper two thirds: both cross the sky below it.
+    cloud.y = height * (height > width ? (at ? 0.86 : 0.66) : at ? 0.72 : 0.28);
     cloud.rx = rx * (at ? 0.8 : 1);
     cloud.ry = rx * (at ? 0.5 : 0.62);
   }

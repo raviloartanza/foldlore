@@ -121,4 +121,9 @@ describe("the sky as a function of time", () => {
     expect(moved).toBeGreaterThanOrEqual(15);
     expect(moved).toBeLessThanOrEqual(25);
   });
+
+  it("sends both clouds below the book on a phone held upright, where the sky is seen", () => {
+    // The book stands in the upper two thirds there; its lower edge is near 0.6 of the height.
+    for (const cloud of cloudsAt(0, 390, 844)) expect(cloud.y).toBeGreaterThan(844 * 0.6);
+  });
 });
