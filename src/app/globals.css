@@ -101,8 +101,9 @@
      lettering is: no star that turns by can stand in one (DESIGN.md, Accessibility). The ground
      is laid several times over, so that it is whole right round each stroke. It takes no room,
      and never reads as a panel. */
-  .closed-stage > .title-field,
+  .closed-stage .title-field,
   .joining-line,
+  .new-book-open,
   .quiet-row .quiet-link {
     --lettering:
       0 0 0.1em var(--color-surface), 0 0 0.1em var(--color-surface),
@@ -111,21 +112,33 @@
       0 0 0.4em var(--color-surface), 0 0 0.6em var(--color-surface);
   }
 
-  .closed-stage > .title-field,
-  .joining-line {
+  .closed-stage .title-field,
+  .joining-line,
+  .new-book-open {
     text-shadow: var(--lettering);
   }
 
-  .closed-stage > .title-field {
+  /* The title of a book that has its figure, and under it the way to a new one. */
+  .book-words {
     position: relative;
+    display: grid;
     grid-row: 3;
+    justify-items: center;
     align-self: start;
-    width: min(28rem, 100vw - 2rem);
     margin-top: calc(1rem + var(--book-w) * 0.045);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .book-words > .title-field {
+    width: min(28rem, 100vw - 2rem);
+  }
+
+  .new-book-open {
+    cursor: pointer;
   }
 
   /* Which of the two is there is known before the first paint (src/cover/first-paint.ts). */
-  html:not([data-figure="gold"]) .closed-stage > .title-field,
+  html:not([data-figure="gold"]) .closed-stage > .book-words,
   html[data-figure="gold"] .closed-stage > .joining {
     display: none;
   }
@@ -186,8 +199,9 @@
       margin-top: 0.75rem;
     }
 
-    .closed-stage > .title-field {
+    .closed-stage > .book-words {
       grid-row: 2;
+      margin-top: 0.75rem;
     }
   }
 
@@ -720,12 +734,74 @@
     }
   }
 
+  /* ——— A question that waits for its answer ——— */
+
+  .dialog {
+    width: min(28rem, 100vw - 2rem);
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 1.5rem;
+    overflow-y: auto;
+    border: 0;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: var(--shadow-2);
+    outline: 1px solid var(--color-border);
+    outline-offset: -4px;
+    text-align: center;
+    animation: fade-in var(--duration-panel-open) var(--ease-panel-open);
+    @apply text-body;
+  }
+
+  .dialog::backdrop {
+    background: color-mix(in oklab, var(--color-surface-dim) 72%, transparent);
+    animation: fade-in var(--duration-panel-open) linear;
+  }
+
+  .dialog h2 {
+    margin-bottom: 0.75rem;
+    font-family: var(--font-title);
+    font-size: 1.625rem;
+    font-weight: 400;
+    line-height: 2rem;
+  }
+
+  .dialog p {
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  .dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  /* What a new book leaves joinable comes back softly. */
+  .closed-stage[data-renewed] > .joining {
+    animation: fade-in var(--duration-panel-open) linear;
+  }
+
+  /* Over the whole window while the gold of a new book rises (use-new-book.ts). */
+  .new-book-flight {
+    position: fixed;
+    z-index: 10;
+    inset: 0;
+    pointer-events: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .busy-line {
       animation: none;
     }
 
-    .notice {
+    .notice,
+    .dialog,
+    .dialog::backdrop,
+    .closed-stage[data-renewed] > .joining {
       animation-duration: var(--duration-reduced);
     }
 
@@ -745,8 +821,33 @@
   visibility: hidden;
 }
 
-.closed-stage[data-moving] > :is(.sky-name, .quiet-row, .title-field, .joining) {
+.closed-stage[data-moving] > :is(.sky-name, .quiet-row, .book-words, .joining) {
   opacity: calc(1 - var(--leave, 0));
+}
+
+/*
+ * While a new book takes the old one's place (use-new-book.ts): the book is the scene's, over
+ * the whole window; the old one's words leave with its gold, and its page stars go out one
+ * after another with the last flecks.
+ */
+.closed-stage[data-renewing] > .closed-book {
+  visibility: hidden;
+}
+
+.closed-stage[data-renewing] > .book-words {
+  opacity: calc(1 - var(--gone, 0));
+}
+
+.closed-stage[data-renewing] .page-star {
+  opacity: calc(1 - var(--stars-out, 0) * 3 + var(--late, 0));
+}
+
+.page-star:nth-of-type(3n + 1) {
+  --late: 1;
+}
+
+.page-star:nth-of-type(3n + 2) {
+  --late: 2;
 }
 
 /* Behind the open book only the sky goes on: what stood round the closed book is not seen,

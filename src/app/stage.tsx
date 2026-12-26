@@ -9,6 +9,7 @@ import Ellipsis from "lucide-react/icons/ellipsis";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { CLOSED_BOOK } from "@/book/closed-book";
 import type { Constellation } from "@/book/constellation";
+import { filledPages } from "@/book/filled";
 import { ClosedBook, type ClosedBookHandle } from "@/cover/closed-book";
 import { rememberFigure } from "@/cover/first-paint";
 import { UNJOINED, type Joining } from "@/cover/joining";
@@ -25,9 +26,11 @@ import { ThemeModeControl } from "@/ui/theme-mode-control";
 import { TitleField } from "@/ui/title-field";
 import { JoiningControls } from "./joining-controls";
 import { lazyPictures } from "./lazy-pictures";
+import { NewBookDialog } from "./new-book-dialog";
 import { Notices } from "./notices";
 import { useBookPath } from "./use-book-path";
 import { useClosedScene } from "./use-closed-scene";
+import { useNewBook } from "./use-new-book";
 import { useWarmUp } from "./use-movement";
 import { useScene } from "./use-scene";
 
@@ -72,22 +75,44 @@ const fetchAhead = () => void import("./book-view").catch(() => {});
 
 export function Stage({ nonce }: { nonce?: string }) {
   const [visitor] = useState(() => createVisitorBook({ storage: createIndexedStorage(), locks: createLocks() }));
-  const title = useSyncExternalStore(visitor.subscribe, () => visitor.book()?.title ?? "", () => "");
+  const keptTitle = useSyncExternalStore(visitor.subscribe, () => visitor.book()?.title ?? "", () => "");
   const damaged = useSyncExternalStore(visitor.subscribe, visitor.damaged, () => false);
   const { at, opened, stalled, unstall, openBook, open, close, ready, gone } = useBookPath(visitor);
-  const constellation = useSyncExternalStore(visitor.subscribe, () => visitor.book()?.constellation, () => undefined);
-  const answered = useSyncExternalStore(visitor.subscribe, visitor.answered, () => false);
-  /** Whether the cover has its figure; null until the book has been read. */
-  const gold = constellation ? true : answered ? false : null;
+  const keptFigure = useSyncExternalStore(visitor.subscribe, () => visitor.book()?.constellation, () => undefined);
+  /** The filled pages of the most filled the book ever was; null until it is known. */
+  const keptMost = useSyncExternalStore(
+    visitor.subscribe,
+    () => visitor.book()?.mostFilledPages ?? (visitor.answered() ? 0 : null),
+    () => null,
+  );
+  /** There is a book to show, or it is known that there is none. */
+  const known = useSyncExternalStore(visitor.subscribe, () => visitor.answered() || visitor.book() !== null, () => false);
+  /** The pages of the book that hold something, as a new book's question names them. */
+  const written = useSyncExternalStore(
+    visitor.subscribe,
+    () => {
+      const book = visitor.book();
+      return book ? filledPages(book) : 0;
+    },
+    () => 0,
+  );
   const [joining, setJoining] = useState<Joining>(UNJOINED);
   const cover = useRef<ClosedBookHandle>(null);
   const openFigure = useRef<HTMLButtonElement>(null);
   /** A figure could not be kept: the keyboard goes back to the button that ends it. */
   const [lost, setLost] = useState(0);
   const wasOpen = useRef(false);
+  const stage = useRef<HTMLElement>(null);
+  const flight = useRef<HTMLDivElement>(null);
   // One scene for the closed book and the open one: made when the page is idle, or at the
   // first star, so that it is there when the figure is finished.
-  const { scene, graphics } = useScene(joining.joined.length > 0 || at !== "closed");
+  const [wanted, setWanted] = useState(false);
+  const { scene, graphics } = useScene(joining.joined.length > 0 || at !== "closed" || wanted);
+  const renewal = useNewBook({ visitor, scene, cover, stage, flight });
+  // While a new book takes the old one's place, the closed book shows the old one.
+  const { title, constellation, filled } = renewal.held ?? { title: keptTitle, constellation: keptFigure, filled: keptMost };
+  /** Whether the cover has its figure; null until the book has been read. */
+  const gold = constellation ? true : known ? false : null;
   /** Whether the cover's movement leads between the two books, or a cross-fade does. */
   const moves = scene !== null && !calm();
   const { gilded: intoLeather, take: dress } = useClosedScene(scene, cover, {
@@ -96,18 +121,11 @@ export function Stage({ nonce }: { nonce?: string }) {
     title,
     figure: constellation,
   });
-  const stage = useRef<HTMLElement>(null);
   /** Painted pages, for the movement made ready ahead and for the open book alike. */
   const [pictures] = useState(() => lazyPictures(16));
   useWarmUp(scene, at === "closed", { cover, book: () => visitor.book() ?? blankBook(), pictures });
   /** The gilding runs in the leather of the 3D book, where there is, or may yet be, one. */
   const inScene = useCallback(() => graphics !== "none" && !calm(), [graphics]);
-  /** The filled pages of the most filled the book ever was; null until it is known. */
-  const filled = useSyncExternalStore(
-    visitor.subscribe,
-    () => visitor.book()?.mostFilledPages ?? (visitor.answered() ? 0 : null),
-    () => null,
-  );
   const skyHost = useRef<HTMLDivElement>(null);
   const alive = useRef<Sky | null>(null);
   /** How many stars the sky was last told of, and whether the book was open since. */
@@ -197,6 +215,11 @@ export function Stage({ nonce }: { nonce?: string }) {
     [open, intoLeather],
   );
 
+  // A new book: the keyboard is on its stars. After the cover has been given it, above.
+  useEffect(() => {
+    if (renewal.started) cover.current?.focusStar();
+  }, [renewal.started]);
+
   // Back at the closed book, the keyboard is on it.
   useEffect(() => {
     if (at === "closing") wasOpen.current = true;
@@ -215,7 +238,9 @@ export function Stage({ nonce }: { nonce?: string }) {
         className="closed-stage"
         style={MEASURE}
         data-at={at}
-        inert={at === "open" || at === "closing"}
+        data-renewing={renewal.renewing || undefined}
+        data-renewed={renewal.started > 0 || undefined}
+        inert={at === "open" || at === "closing" || renewal.renewing}
         onKeyDown={(event) => {
           // In the title field Backspace takes a letter away, not a star.
           if (event.key === "Backspace" && !(event.target instanceof HTMLInputElement)) cover.current?.take();
@@ -261,14 +286,30 @@ export function Stage({ nonce }: { nonce?: string }) {
           onTake={() => cover.current?.take()}
           onDraw={() => cover.current?.draw()}
         />
-        {/* The title is written once the cover has gold; the styles hide it until it shows. */}
+        {/* The title is written once the cover has gold, and a new book can be started from then
+            on; the styles hide both until it shows. */}
         {gold !== false && (
-          <TitleField
-            title={title}
-            disabled={damaged}
-            onRename={(next) => void visitor.rename(next)}
-            onDone={() => void visitor.settle()}
-          />
+          <div className="book-words">
+            <TitleField
+              title={title}
+              disabled={damaged}
+              onRename={(next) => void visitor.rename(next)}
+              onDone={() => void visitor.settle()}
+            />
+            {!damaged && (
+              <button
+                type="button"
+                className="quiet-link new-book-open"
+                data-keep-clear
+                onClick={() => {
+                  setWanted(true);
+                  renewal.ask();
+                }}
+              >
+                Start a new book
+              </button>
+            )}
+          </div>
         )}
         {/* The stars of the last visit, placed round what is laid out above. */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: starsScript() }} />
@@ -288,6 +329,19 @@ export function Stage({ nonce }: { nonce?: string }) {
         />
       )}
       <Notices visitor={visitor} stalled={stalled} onDismissStalled={unstall} />
+      <div ref={flight} className="new-book-flight" aria-hidden="true" />
+      <p className="sr-only" aria-live="polite">
+        {renewal.said}
+      </p>
+      {renewal.asking && (
+        <NewBookDialog
+          title={title}
+          filled={written}
+          busy={renewal.busy}
+          onStart={() => void renewal.start({ title, constellation, filled })}
+          onKeep={renewal.keep}
+        />
+      )}
     </>
   );
 }
