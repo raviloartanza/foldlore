@@ -262,10 +262,13 @@ export async function createScene(onLost: () => void): Promise<Scene> {
       await breathe();
     }
     if (busy()) return;
-    const middle = scored().clasp + 700;
+    // One frame in the thick of it and the one it ends on: some things are drawn only at one of
+    // the two, and what is first drawn during the movement is built during it.
     moving.start();
-    moving.pose(scored().at(middle), middle);
-    open.draw();
+    for (const at of [scored().clasp + 700, scored().total]) {
+      moving.pose(scored().at(at), at);
+      open.draw();
+    }
     moving.end();
     redraw();
   };
