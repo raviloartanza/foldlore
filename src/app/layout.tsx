@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IM_Fell_Double_Pica, IM_Fell_English, Instrument_Sans } from "next/font/google";
 import { headers } from "next/headers";
+import { skyStillScript } from "@/ui/sky-still";
 import { themeModeScript } from "@/ui/theme-mode";
 import "./globals.css";
 import themeColor from "./theme-color.json";
@@ -69,7 +70,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           suppressHydrationWarning
         />
         {/* A constant of ours, never a visitor's text. Browsers hide the nonce from React. */}
-        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeModeScript() }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `${themeModeScript()};${skyStillScript()}` }} />
       </head>
       <body className="bg-surface font-text text-body text-text antialiased">{children}</body>
     </html>
